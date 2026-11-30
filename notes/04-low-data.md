@@ -83,9 +83,21 @@ Success at 20k steps vs. number of demos: 21 → DP 4%, SmolVLA 2%; 103 → DP 1
   the T and its pose, then how to push. SmolVLA's frozen, pretrained VLM gives useful image features from
   step 0; only the action expert learns. DP's coverage rises steadily (0.21 → 0.75) while success stays
   0% until 10k: success is all-or-nothing at 95% coverage and lags behind.
-- **At 20k DP is catching up:** 22% vs. 14% is not significant, and DP's coverage is still climbing
-  steeply, so DP is not done learning at 20k. SmolVLA peaks at 10k (29%) and drops slightly (22%):
-  within noise, possibly the start of overfitting.
+- **At 20k DP is catching up (seed 1000 only):** 22% vs. 14% is not significant, and DP's coverage is still
+  climbing steeply. SmolVLA seemed to peak at 10k (29%) and drop (22%); seeds 2000 and 3000 show that this
+  was seed noise, see below.
+
+**Seeds 2000 and 3000 (added 2026-11-30), 20k steps:**
+
+| Policy, 103 demos | Seed 1000 | Seed 2000 | Seed 3000 | Mean ± SD |
+|---|---|---|---|---|
+| SmolVLA | 22% (0.69) | 41% (0.79) | 37% (0.73) | **33% ± 10** |
+| Diffusion Policy | 14% (0.75) | 14% (0.77) | 9% (0.71) | **12% ± 3** |
+
+- SmolVLA's advantage at 103 demos is clear (33% vs. 12%); seed 1000 was the low one.
+- No sign of overfitting: seeds 2000/3000 keep improving from 10k to 20k (20% → 41%, 29% → 37%). The
+  "peak at 10k" was a single-seed artefact, a good example of why one seed isn't enough.
+- SmolVLA's seeds vary more at 103 demos (± 10) than at 206 (± 3).
 - **The advantage appears between 21 and 103 demos;** at 21 neither policy works.
 
 **Missing control (queued):** the 206-demo DP number is the pretrained model (200k steps × batch 64, 10×

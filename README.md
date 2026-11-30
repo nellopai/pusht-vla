@@ -18,7 +18,7 @@ policy, up to 3 training seeds.
    steps in ~4.4 h vs. SmolVLA's 42% in ~4.5 h. Pretraining buys faster learning per step, not a better
    end result on this task; with 10× more training, Diffusion Policy reaches 63%.
 2. **Pretraining needs a minimum of data.** At the same budget, SmolVLA pulls ahead from ~100 demos
-   (103: 22% vs. 14%) and learns much faster (all demos, 10k steps: 31% vs. 1%). With 21 demos both fail
+   (103 demos: **33% ± 10** vs. **12% ± 3**, 3 seeds each) and learns much faster (all demos, 10k steps: 31% vs. 1%). With 21 demos both fail
    (2–4%).
 3. **An uninformative instruction is load-bearing.** Every PushT demo has the same sentence, yet SmolVLA
    collapses without it (empty instruction: 0%, the env id "PushT-v0": 1%) and loses ~10 points on
@@ -112,7 +112,7 @@ seeds where there are several (number of seeds in brackets); a single run's 95% 
 | Demos | Diffusion Policy | SmolVLA |
 |---|---|---|
 | 21 (10%) | 4% (1) | 2% (1) |
-| 103 (50%) | 14% ± 0 (2) | 22% (1, 2 more running) |
+| 103 (50%) | 12% ± 3 (3) | 33% ± 10 (3) |
 | 206 (100%) | 10% ± 4 (3) | 42% ± 3 (3) |
 
 ![Success vs. number of demos](results/figures/data_scaling.png)

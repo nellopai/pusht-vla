@@ -23,6 +23,8 @@ dp_subsetH_s1000_010000_n100,Diffusion Policy,standard,103,subsetH,20000,10000,1
 dp_subsetH_s1000_020000_n100,Diffusion Policy,standard,103,subsetH,20000,20000,1000,8,,n/a,100,14.0,8.5,22.1,0.746,n/a (no language input)
 dp_subsetH_s2000_010000_n100,Diffusion Policy,standard,103,subsetH,20000,10000,2000,8,,n/a,100,1.0,0.2,5.4,0.5,n/a (no language input)
 dp_subsetH_s2000_020000_n100,Diffusion Policy,standard,103,subsetH,20000,20000,2000,8,,n/a,100,14.0,8.5,22.1,0.766,n/a (no language input)
+dp_subsetH_s3000_010000_n100,Diffusion Policy,standard,103,subsetH,20000,10000,3000,8,,n/a,100,0.0,0.0,3.7,0.465,n/a (no language input)
+dp_subsetH_s3000_020000_n100,Diffusion Policy,standard,103,subsetH,20000,20000,3000,8,,n/a,100,9.0,4.8,16.2,0.714,n/a (no language input)
 smolvla_full_s1000_005000_a8_n100,SmolVLA,standard,206,all,20000,5000,1000,8,10,training sentence,100,5.0,2.2,11.2,0.594,Push the T-shaped block onto the T-shaped target.
 smolvla_full_s1000_010000_a8_n100,SmolVLA,standard,206,all,20000,10000,1000,8,10,training sentence,100,29.0,21.0,38.5,0.752,Push the T-shaped block onto the T-shaped target.
 smolvla_full_s1000_015000_a8_n100,SmolVLA,standard,206,all,20000,15000,1000,8,10,training sentence,100,47.0,37.5,56.7,0.884,Push the T-shaped block onto the T-shaped target.
@@ -62,3 +64,7 @@ smolvla_subsetH_s1000_002000_a8_n100,SmolVLA,standard,103,subsetH,20000,2000,100
 smolvla_subsetH_s1000_005000_a8_n100,SmolVLA,standard,103,subsetH,20000,5000,1000,8,10,training sentence,100,10.0,5.5,17.4,0.54,Push the T-shaped block onto the T-shaped target.
 smolvla_subsetH_s1000_010000_a8_n100,SmolVLA,standard,103,subsetH,20000,10000,1000,8,10,training sentence,100,29.0,21.0,38.5,0.669,Push the T-shaped block onto the T-shaped target.
 smolvla_subsetH_s1000_020000_a8_n100,SmolVLA,standard,103,subsetH,20000,20000,1000,8,10,training sentence,100,22.0,15.0,31.1,0.691,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetH_s2000_010000_a8_n100,SmolVLA,standard,103,subsetH,20000,10000,2000,8,10,training sentence,100,20.0,13.3,28.9,0.696,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetH_s2000_020000_a8_n100,SmolVLA,standard,103,subsetH,20000,20000,2000,8,10,training sentence,100,41.0,31.9,50.8,0.788,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetH_s3000_010000_a8_n100,SmolVLA,standard,103,subsetH,20000,10000,3000,8,10,training sentence,100,29.0,21.0,38.5,0.713,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetH_s3000_020000_a8_n100,SmolVLA,standard,103,subsetH,20000,20000,3000,8,10,training sentence,100,37.0,28.2,46.8,0.729,Push the T-shaped block onto the T-shaped target.
