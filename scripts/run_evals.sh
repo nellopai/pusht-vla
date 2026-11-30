@@ -45,6 +45,13 @@ done
 run smolvla_full_s1000_020000_a50_n$N python scripts/eval_smolvla.py \
   --policy.path=$SMOLVLA/020000/pretrained_model --policy.n_action_steps=50 "${SMOLVLA_ARGS[@]}" "${COMMON[@]}"
 
+# Ablation: fewer flow-matching steps at inference (default 10); no retraining, only the ODE integration changes
+for fs in 5 2; do
+  run smolvla_full_s1000_020000_a8_flow${fs}_n$N python scripts/eval_smolvla.py \
+    --policy.path=$SMOLVLA/020000/pretrained_model --policy.n_action_steps=8 --policy.num_steps=$fs \
+    "${SMOLVLA_ARGS[@]}" "${COMMON[@]}"
+done
+
 # Instruction sensitivity: same policy, different text at test time.
 # "paraphrase" and heldout2-4 are the held-out sentences of configs/prompts.json (never used in training).
 declare -A TASKS=([envid]="PushT-v0" [empty]="")

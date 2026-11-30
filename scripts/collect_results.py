@@ -8,11 +8,42 @@ Reads outputs/eval/*_n100/ and writes:
 
 import csv
 import json
+import re
 from pathlib import Path
 
 EVAL_DIR = Path("outputs/eval")
 OUT = Path("results")
 (OUT / "runs").mkdir(parents=True, exist_ok=True)
+
+DEMOS = {"full": 206, "full80k": 206, "pretrained": 206, "promptaug": 206, "subsetA": 21, "subsetB": 21, "subsetH": 103}
+NAME = re.compile(
+    r"^(?P<policy>dp|smolvla)_(?P<data>pretrained|full80k|full|promptaug|subset[ABH])"
+    r"(?:_s(?P<seed>\d+))?(?:_(?P<step>\d{6}))?(?:_a(?P<actions>\d+))?"
+    r"(?:_task-(?P<task>\w+))?(?:_flow(?P<flow>\d+))?_n\d+$"
+)
+
+
+def parse(name):
+    """Split a run name like smolvla_subsetH_s2000_020000_a8_n100 into columns."""
+    m = NAME.match(name)
+    if not m:
+        return {}
+    g = m.groupdict()
+    pretrained = g["data"] == "pretrained"
+    return {
+        "policy": "Diffusion Policy" if g["policy"] == "dp" else "SmolVLA",
+        "training": "pretrained (lerobot/diffusion_pusht)" if pretrained
+        else "instruction augmentation" if g["data"] == "promptaug" else "standard",
+        "demos": DEMOS[g["data"]],
+        "subset": g["data"] if g["data"].startswith("subset") else "all",
+        "planned_steps": 200000 if pretrained else 80000 if g["data"] == "full80k" else 20000,
+        "checkpoint_step": 200000 if pretrained else int(g["step"]),
+        "seed": int(g["seed"]) if g["seed"] else "",
+        "actions_per_chunk": int(g["actions"]) if g["actions"] else 8,
+        "flow_steps": (int(g["flow"]) if g["flow"] else 10) if g["policy"] == "smolvla" else "",
+        "test_instruction": "n/a" if g["policy"] == "dp" else (g["task"] or "training sentence"),
+    }
+
 
 rows = []
 for run in sorted(EVAL_DIR.glob("*_n100")):
@@ -29,6 +60,7 @@ for run in sorted(EVAL_DIR.glob("*_n100")):
     lo, hi = overall["pc_success_ci95"]
     rows.append({
         "run": run.name,
+        **parse(run.name),
         "n_episodes": overall["n_episodes"],
         "success_pct": round(overall["pc_success"], 1),
         "ci95_low": round(lo, 1),

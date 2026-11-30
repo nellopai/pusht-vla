@@ -1,40 +1,64 @@
-run,n_episodes,success_pct,ci95_low,ci95_high,avg_max_coverage,instruction
-dp_full_s1000_002000_n100,100,0.0,0.0,3.7,0.171,n/a (no language input)
-dp_full_s1000_005000_n100,100,0.0,0.0,3.7,0.246,n/a (no language input)
-dp_full_s1000_010000_n100,100,0.0,0.0,3.7,0.522,n/a (no language input)
-dp_full_s1000_020000_n100,100,14.0,8.5,22.1,0.744,n/a (no language input)
-dp_pretrained_n100,100,63.0,53.2,71.8,0.931,n/a (no language input)
-dp_subsetA_s1000_002000_n100,100,0.0,0.0,3.7,0.112,n/a (no language input)
-dp_subsetA_s1000_005000_n100,100,0.0,0.0,3.7,0.319,n/a (no language input)
-dp_subsetA_s1000_010000_n100,100,4.0,1.6,9.8,0.348,n/a (no language input)
-dp_subsetA_s1000_020000_n100,100,4.0,1.6,9.8,0.383,n/a (no language input)
-dp_subsetH_s1000_002000_n100,100,0.0,0.0,3.7,0.208,n/a (no language input)
-dp_subsetH_s1000_005000_n100,100,0.0,0.0,3.7,0.291,n/a (no language input)
-dp_subsetH_s1000_010000_n100,100,0.0,0.0,3.7,0.517,n/a (no language input)
-dp_subsetH_s1000_020000_n100,100,14.0,8.5,22.1,0.746,n/a (no language input)
-smolvla_full_s1000_005000_a8_n100,100,5.0,2.2,11.2,0.594,Push the T-shaped block onto the T-shaped target.
-smolvla_full_s1000_010000_a8_n100,100,29.0,21.0,38.5,0.752,Push the T-shaped block onto the T-shaped target.
-smolvla_full_s1000_015000_a8_n100,100,47.0,37.5,56.7,0.884,Push the T-shaped block onto the T-shaped target.
-smolvla_full_s1000_020000_a50_n100,100,10.0,5.5,17.4,0.626,Push the T-shaped block onto the T-shaped target.
-smolvla_full_s1000_020000_a8_n100,100,43.0,33.7,52.8,0.901,Push the T-shaped block onto the T-shaped target.
-smolvla_full_s1000_020000_a8_task-empty_n100,100,0.0,0.0,3.7,0.437,
-smolvla_full_s1000_020000_a8_task-envid_n100,100,1.0,0.2,5.4,0.404,PushT-v0
-smolvla_full_s1000_020000_a8_task-heldout2_n100,100,24.0,16.7,33.2,0.735,Position the T-shaped block over the goal.
-smolvla_full_s1000_020000_a8_task-heldout3_n100,100,31.0,22.8,40.6,0.67,Drive the T into the outlined target region.
-smolvla_full_s1000_020000_a8_task-heldout4_n100,100,40.0,30.9,49.8,0.774,Bring the block onto the T-shaped mark.
-smolvla_full_s1000_020000_a8_task-paraphrase_n100,100,36.0,27.3,45.8,0.806,Move the T block so that it covers the green T.
-smolvla_promptaug_s1000_020000_a8_n100,100,36.0,27.3,45.8,0.874,Push the T-shaped block onto the T-shaped target.
-smolvla_promptaug_s1000_020000_a8_task-empty_n100,100,34.0,25.5,43.7,0.826,
-smolvla_promptaug_s1000_020000_a8_task-envid_n100,100,27.0,19.3,36.4,0.792,PushT-v0
-smolvla_promptaug_s1000_020000_a8_task-heldout2_n100,100,39.0,30.0,48.8,0.841,Position the T-shaped block over the goal.
-smolvla_promptaug_s1000_020000_a8_task-heldout3_n100,100,37.0,28.2,46.8,0.865,Drive the T into the outlined target region.
-smolvla_promptaug_s1000_020000_a8_task-heldout4_n100,100,40.0,30.9,49.8,0.856,Bring the block onto the T-shaped mark.
-smolvla_promptaug_s1000_020000_a8_task-paraphrase_n100,100,44.0,34.7,53.8,0.864,Move the T block so that it covers the green T.
-smolvla_subsetA_s1000_002000_a8_n100,100,0.0,0.0,3.7,0.188,Push the T-shaped block onto the T-shaped target.
-smolvla_subsetA_s1000_005000_a8_n100,100,0.0,0.0,3.7,0.223,Push the T-shaped block onto the T-shaped target.
-smolvla_subsetA_s1000_010000_a8_n100,100,0.0,0.0,3.7,0.229,Push the T-shaped block onto the T-shaped target.
-smolvla_subsetA_s1000_020000_a8_n100,100,2.0,0.6,7.0,0.261,Push the T-shaped block onto the T-shaped target.
-smolvla_subsetH_s1000_002000_a8_n100,100,0.0,0.0,3.7,0.246,Push the T-shaped block onto the T-shaped target.
-smolvla_subsetH_s1000_005000_a8_n100,100,10.0,5.5,17.4,0.54,Push the T-shaped block onto the T-shaped target.
-smolvla_subsetH_s1000_010000_a8_n100,100,29.0,21.0,38.5,0.669,Push the T-shaped block onto the T-shaped target.
-smolvla_subsetH_s1000_020000_a8_n100,100,22.0,15.0,31.1,0.691,Push the T-shaped block onto the T-shaped target.
+run,policy,training,demos,subset,planned_steps,checkpoint_step,seed,actions_per_chunk,flow_steps,test_instruction,n_episodes,success_pct,ci95_low,ci95_high,avg_max_coverage,instruction
+dp_full80k_s1000_010000_n100,Diffusion Policy,standard,206,all,80000,10000,1000,8,,n/a,100,0.0,0.0,3.7,0.445,n/a (no language input)
+dp_full80k_s1000_020000_n100,Diffusion Policy,standard,206,all,80000,20000,1000,8,,n/a,100,4.0,1.6,9.8,0.647,n/a (no language input)
+dp_full80k_s1000_040000_n100,Diffusion Policy,standard,206,all,80000,40000,1000,8,,n/a,100,19.0,12.5,27.8,0.774,n/a (no language input)
+dp_full80k_s1000_060000_n100,Diffusion Policy,standard,206,all,80000,60000,1000,8,,n/a,100,53.0,43.3,62.5,0.931,n/a (no language input)
+dp_full80k_s1000_080000_n100,Diffusion Policy,standard,206,all,80000,80000,1000,8,,n/a,100,52.0,42.3,61.5,0.907,n/a (no language input)
+dp_full_s1000_002000_n100,Diffusion Policy,standard,206,all,20000,2000,1000,8,,n/a,100,0.0,0.0,3.7,0.171,n/a (no language input)
+dp_full_s1000_005000_n100,Diffusion Policy,standard,206,all,20000,5000,1000,8,,n/a,100,0.0,0.0,3.7,0.246,n/a (no language input)
+dp_full_s1000_010000_n100,Diffusion Policy,standard,206,all,20000,10000,1000,8,,n/a,100,0.0,0.0,3.7,0.522,n/a (no language input)
+dp_full_s1000_020000_n100,Diffusion Policy,standard,206,all,20000,20000,1000,8,,n/a,100,14.0,8.5,22.1,0.744,n/a (no language input)
+dp_full_s2000_010000_n100,Diffusion Policy,standard,206,all,20000,10000,2000,8,,n/a,100,3.0,1.0,8.5,0.606,n/a (no language input)
+dp_full_s2000_020000_n100,Diffusion Policy,standard,206,all,20000,20000,2000,8,,n/a,100,6.0,2.8,12.5,0.761,n/a (no language input)
+dp_full_s3000_010000_n100,Diffusion Policy,standard,206,all,20000,10000,3000,8,,n/a,100,1.0,0.2,5.4,0.477,n/a (no language input)
+dp_full_s3000_020000_n100,Diffusion Policy,standard,206,all,20000,20000,3000,8,,n/a,100,10.0,5.5,17.4,0.727,n/a (no language input)
+dp_pretrained_n100,Diffusion Policy,pretrained (lerobot/diffusion_pusht),206,all,200000,200000,,8,,n/a,100,63.0,53.2,71.8,0.931,n/a (no language input)
+dp_subsetA_s1000_002000_n100,Diffusion Policy,standard,21,subsetA,20000,2000,1000,8,,n/a,100,0.0,0.0,3.7,0.112,n/a (no language input)
+dp_subsetA_s1000_005000_n100,Diffusion Policy,standard,21,subsetA,20000,5000,1000,8,,n/a,100,0.0,0.0,3.7,0.319,n/a (no language input)
+dp_subsetA_s1000_010000_n100,Diffusion Policy,standard,21,subsetA,20000,10000,1000,8,,n/a,100,4.0,1.6,9.8,0.348,n/a (no language input)
+dp_subsetA_s1000_020000_n100,Diffusion Policy,standard,21,subsetA,20000,20000,1000,8,,n/a,100,4.0,1.6,9.8,0.383,n/a (no language input)
+dp_subsetH_s1000_002000_n100,Diffusion Policy,standard,103,subsetH,20000,2000,1000,8,,n/a,100,0.0,0.0,3.7,0.208,n/a (no language input)
+dp_subsetH_s1000_005000_n100,Diffusion Policy,standard,103,subsetH,20000,5000,1000,8,,n/a,100,0.0,0.0,3.7,0.291,n/a (no language input)
+dp_subsetH_s1000_010000_n100,Diffusion Policy,standard,103,subsetH,20000,10000,1000,8,,n/a,100,0.0,0.0,3.7,0.517,n/a (no language input)
+dp_subsetH_s1000_020000_n100,Diffusion Policy,standard,103,subsetH,20000,20000,1000,8,,n/a,100,14.0,8.5,22.1,0.746,n/a (no language input)
+dp_subsetH_s2000_010000_n100,Diffusion Policy,standard,103,subsetH,20000,10000,2000,8,,n/a,100,1.0,0.2,5.4,0.5,n/a (no language input)
+dp_subsetH_s2000_020000_n100,Diffusion Policy,standard,103,subsetH,20000,20000,2000,8,,n/a,100,14.0,8.5,22.1,0.766,n/a (no language input)
+smolvla_full_s1000_005000_a8_n100,SmolVLA,standard,206,all,20000,5000,1000,8,10,training sentence,100,5.0,2.2,11.2,0.594,Push the T-shaped block onto the T-shaped target.
+smolvla_full_s1000_010000_a8_n100,SmolVLA,standard,206,all,20000,10000,1000,8,10,training sentence,100,29.0,21.0,38.5,0.752,Push the T-shaped block onto the T-shaped target.
+smolvla_full_s1000_015000_a8_n100,SmolVLA,standard,206,all,20000,15000,1000,8,10,training sentence,100,47.0,37.5,56.7,0.884,Push the T-shaped block onto the T-shaped target.
+smolvla_full_s1000_020000_a50_n100,SmolVLA,standard,206,all,20000,20000,1000,50,10,training sentence,100,10.0,5.5,17.4,0.626,Push the T-shaped block onto the T-shaped target.
+smolvla_full_s1000_020000_a8_flow2_n100,SmolVLA,standard,206,all,20000,20000,1000,8,2,training sentence,100,28.0,20.1,37.5,0.846,Push the T-shaped block onto the T-shaped target.
+smolvla_full_s1000_020000_a8_flow5_n100,SmolVLA,standard,206,all,20000,20000,1000,8,5,training sentence,100,43.0,33.7,52.8,0.859,Push the T-shaped block onto the T-shaped target.
+smolvla_full_s1000_020000_a8_n100,SmolVLA,standard,206,all,20000,20000,1000,8,10,training sentence,100,43.0,33.7,52.8,0.901,Push the T-shaped block onto the T-shaped target.
+smolvla_full_s1000_020000_a8_task-empty_n100,SmolVLA,standard,206,all,20000,20000,1000,8,10,empty,100,0.0,0.0,3.7,0.437,
+smolvla_full_s1000_020000_a8_task-envid_n100,SmolVLA,standard,206,all,20000,20000,1000,8,10,envid,100,1.0,0.2,5.4,0.404,PushT-v0
+smolvla_full_s1000_020000_a8_task-heldout2_n100,SmolVLA,standard,206,all,20000,20000,1000,8,10,heldout2,100,24.0,16.7,33.2,0.735,Position the T-shaped block over the goal.
+smolvla_full_s1000_020000_a8_task-heldout3_n100,SmolVLA,standard,206,all,20000,20000,1000,8,10,heldout3,100,31.0,22.8,40.6,0.67,Drive the T into the outlined target region.
+smolvla_full_s1000_020000_a8_task-heldout4_n100,SmolVLA,standard,206,all,20000,20000,1000,8,10,heldout4,100,40.0,30.9,49.8,0.774,Bring the block onto the T-shaped mark.
+smolvla_full_s1000_020000_a8_task-paraphrase_n100,SmolVLA,standard,206,all,20000,20000,1000,8,10,paraphrase,100,36.0,27.3,45.8,0.806,Move the T block so that it covers the green T.
+smolvla_full_s2000_010000_a8_n100,SmolVLA,standard,206,all,20000,10000,2000,8,10,training sentence,100,32.0,23.7,41.7,0.868,Push the T-shaped block onto the T-shaped target.
+smolvla_full_s2000_020000_a8_n100,SmolVLA,standard,206,all,20000,20000,2000,8,10,training sentence,100,39.0,30.0,48.8,0.891,Push the T-shaped block onto the T-shaped target.
+smolvla_full_s3000_010000_a8_n100,SmolVLA,standard,206,all,20000,10000,3000,8,10,training sentence,100,32.0,23.7,41.7,0.831,Push the T-shaped block onto the T-shaped target.
+smolvla_full_s3000_020000_a8_n100,SmolVLA,standard,206,all,20000,20000,3000,8,10,training sentence,100,45.0,35.6,54.8,0.831,Push the T-shaped block onto the T-shaped target.
+smolvla_promptaug_s1000_020000_a8_n100,SmolVLA,instruction augmentation,206,all,20000,20000,1000,8,10,training sentence,100,36.0,27.3,45.8,0.874,Push the T-shaped block onto the T-shaped target.
+smolvla_promptaug_s1000_020000_a8_task-empty_n100,SmolVLA,instruction augmentation,206,all,20000,20000,1000,8,10,empty,100,34.0,25.5,43.7,0.826,
+smolvla_promptaug_s1000_020000_a8_task-envid_n100,SmolVLA,instruction augmentation,206,all,20000,20000,1000,8,10,envid,100,27.0,19.3,36.4,0.792,PushT-v0
+smolvla_promptaug_s1000_020000_a8_task-heldout2_n100,SmolVLA,instruction augmentation,206,all,20000,20000,1000,8,10,heldout2,100,39.0,30.0,48.8,0.841,Position the T-shaped block over the goal.
+smolvla_promptaug_s1000_020000_a8_task-heldout3_n100,SmolVLA,instruction augmentation,206,all,20000,20000,1000,8,10,heldout3,100,37.0,28.2,46.8,0.865,Drive the T into the outlined target region.
+smolvla_promptaug_s1000_020000_a8_task-heldout4_n100,SmolVLA,instruction augmentation,206,all,20000,20000,1000,8,10,heldout4,100,40.0,30.9,49.8,0.856,Bring the block onto the T-shaped mark.
+smolvla_promptaug_s1000_020000_a8_task-paraphrase_n100,SmolVLA,instruction augmentation,206,all,20000,20000,1000,8,10,paraphrase,100,44.0,34.7,53.8,0.864,Move the T block so that it covers the green T.
+smolvla_promptaug_s2000_020000_a8_n100,SmolVLA,instruction augmentation,206,all,20000,20000,2000,8,10,training sentence,100,47.0,37.5,56.7,0.864,Push the T-shaped block onto the T-shaped target.
+smolvla_promptaug_s2000_020000_a8_task-empty_n100,SmolVLA,instruction augmentation,206,all,20000,20000,2000,8,10,empty,100,35.0,26.4,44.7,0.851,
+smolvla_promptaug_s2000_020000_a8_task-envid_n100,SmolVLA,instruction augmentation,206,all,20000,20000,2000,8,10,envid,100,37.0,28.2,46.8,0.882,PushT-v0
+smolvla_promptaug_s2000_020000_a8_task-heldout2_n100,SmolVLA,instruction augmentation,206,all,20000,20000,2000,8,10,heldout2,100,39.0,30.0,48.8,0.899,Position the T-shaped block over the goal.
+smolvla_promptaug_s2000_020000_a8_task-heldout3_n100,SmolVLA,instruction augmentation,206,all,20000,20000,2000,8,10,heldout3,100,41.0,31.9,50.8,0.86,Drive the T into the outlined target region.
+smolvla_promptaug_s2000_020000_a8_task-heldout4_n100,SmolVLA,instruction augmentation,206,all,20000,20000,2000,8,10,heldout4,100,36.0,27.3,45.8,0.883,Bring the block onto the T-shaped mark.
+smolvla_promptaug_s2000_020000_a8_task-paraphrase_n100,SmolVLA,instruction augmentation,206,all,20000,20000,2000,8,10,paraphrase,100,40.0,30.9,49.8,0.897,Move the T block so that it covers the green T.
+smolvla_subsetA_s1000_002000_a8_n100,SmolVLA,standard,21,subsetA,20000,2000,1000,8,10,training sentence,100,0.0,0.0,3.7,0.188,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetA_s1000_005000_a8_n100,SmolVLA,standard,21,subsetA,20000,5000,1000,8,10,training sentence,100,0.0,0.0,3.7,0.223,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetA_s1000_010000_a8_n100,SmolVLA,standard,21,subsetA,20000,10000,1000,8,10,training sentence,100,0.0,0.0,3.7,0.229,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetA_s1000_020000_a8_n100,SmolVLA,standard,21,subsetA,20000,20000,1000,8,10,training sentence,100,2.0,0.6,7.0,0.261,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetH_s1000_002000_a8_n100,SmolVLA,standard,103,subsetH,20000,2000,1000,8,10,training sentence,100,0.0,0.0,3.7,0.246,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetH_s1000_005000_a8_n100,SmolVLA,standard,103,subsetH,20000,5000,1000,8,10,training sentence,100,10.0,5.5,17.4,0.54,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetH_s1000_010000_a8_n100,SmolVLA,standard,103,subsetH,20000,10000,1000,8,10,training sentence,100,29.0,21.0,38.5,0.669,Push the T-shaped block onto the T-shaped target.
+smolvla_subsetH_s1000_020000_a8_n100,SmolVLA,standard,103,subsetH,20000,20000,1000,8,10,training sentence,100,22.0,15.0,31.1,0.691,Push the T-shaped block onto the T-shaped target.

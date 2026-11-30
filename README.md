@@ -6,13 +6,31 @@ From imitation learning to a vision-language-action (VLA) model, on one simulate
 **Hardware:** NVIDIA RTX 4060 Laptop GPU (8 GB), WSL2 / Ubuntu 24.04.
 **Library:** [Hugging Face LeRobot](https://huggingface.co/docs/lerobot)
 
-## Motivation
+## Key findings
 
-Vision-language-action models promise general robot policies built on pretrained vision-language
-models. Most results are reported on large GPUs and large datasets. This project asks what that
-promise is worth on one narrow task and one laptop: does a small pretrained VLA beat a classic
-imitation-learning policy trained from scratch, how much data does each need, and what does each
-cost to run?
+A small pretrained VLA (SmolVLA, 450M) against a classic imitation-learning policy (Diffusion Policy,
+trained from scratch) on PushT, 100 evaluation episodes per checkpoint, the same start positions for every
+policy, up to 3 training seeds.
+
+1. **Who wins depends on what you hold equal.** At equal training *steps*, SmolVLA wins clearly
+   (all 206 demos, 20k steps: **42% ± 3** vs. **10% ± 4**, 3 seeds each). At equal training *time* on the
+   laptop GPU (Diffusion Policy steps are ~4× cheaper), Diffusion Policy catches up: **52%** after 80k
+   steps in ~4.4 h vs. SmolVLA's 42% in ~4.5 h. Pretraining buys faster learning per step, not a better
+   end result on this task; with 10× more training, Diffusion Policy reaches 63%.
+2. **Pretraining needs a minimum of data.** At the same budget, SmolVLA pulls ahead from ~100 demos
+   (103: 22% vs. 14%) and learns much faster (all demos, 10k steps: 31% vs. 1%). With 21 demos both fail
+   (2–4%).
+3. **An uninformative instruction is load-bearing.** Every PushT demo has the same sentence, yet SmolVLA
+   collapses without it (empty instruction: 0%, the env id "PushT-v0": 1%) and loses ~10 points on
+   paraphrases (33% on 4 held-out sentences). Training with 10 paraphrases and 10% empty instructions fixes
+   this: empty 34%, held-out paraphrases 40%, original sentence 42% (2 seeds).
+4. **Inference settings matter as much as training.** Executing the whole 50-action chunk instead of 8
+   drops SmolVLA from 43% to 10%; 5 flow-matching steps instead of 10 cost nothing (43%), 2 steps cost 15
+   points.
+
+![Success vs. training steps and vs. training time](results/figures/training_curves.png)
+
+Details per step in [notes/](notes/); every number traces back to [results/summary.csv](results/summary.csv).
 
 ## Questions
 
@@ -33,10 +51,10 @@ setting where a small specialised policy should be strongest. So the questions a
 | 1 | Look at the data: what is an observation, what is an action | done |
 | 2 | Evaluation pipeline, checked with the pretrained Diffusion Policy (`lerobot/diffusion_pusht`) | done |
 | 3 | SmolVLA: test run (memory, speed), then fine-tune on all demonstrations | done ([notes](notes/03-smolvla.md)) |
-| 4 | Low-data regime: Diffusion Policy and SmolVLA on 10% and 50% of the demonstrations | running ([notes](notes/04-low-data.md)) |
+| 4 | Low-data regime: Diffusion Policy and SmolVLA on 10% and 50% of the demonstrations; equal-steps and equal-time controls; 3 training seeds | done ([notes](notes/04-low-data.md)) |
 | 4b | Instruction augmentation: fine-tune SmolVLA with varied instructions, test on held-out ones | done ([notes](notes/04b-instructions.md)) |
-| 5 | Benchmark: success rate and coverage on 100 episodes, robustness to visual perturbations, latency on GPU and CPU | |
-| 6 | Write-up: results table, trade-off plot, failure analysis, GIFs, limitations | |
+| 5 | Latency on GPU and CPU (incl. flow-matching steps), robustness to a visual perturbation | running ([notes](notes/05-latency.md)) |
+| 6 | Write-up: technical report | |
 
 ## Setup
 
@@ -48,8 +66,8 @@ target x, y, tracked by a PD controller. Details in [notes/01-data.md](notes/01-
 
 | Policy | Type | Parameters | Pretrained |
 |---|---|---|---|
-| Diffusion Policy or ACT | classic imitation learning | _tbd_ | no (vision backbone only) |
-| SmolVLA (`lerobot/smolvla_base`) | VLA: frozen vision-language backbone + action expert | ~450M | yes |
+| Diffusion Policy (ResNet-18 + 1D temporal U-Net, 100 DDPM steps) | classic imitation learning | 263M | no (trained from scratch; the pretrained `lerobot/diffusion_pusht` as reference) |
+| SmolVLA (`lerobot/smolvla_base`) | VLA: frozen vision-language backbone + action expert (flow matching, 10 steps) | 450M | yes, fine-tuned |
 
 ## Evaluation protocol
 
@@ -61,42 +79,55 @@ Fixed before training, so the comparison is fair:
 - **Average maximum coverage:** how close the policy gets, also when it fails. The stored rewards in the
   dataset are not used: no demonstration there reaches the success threshold (see notes/01-data.md).
 - **Episodes and seeds:** 100 evaluation episodes with fixed environment seeds (1000–1099), the same
-  for every policy, with 95% Wilson confidence intervals.
+  for every policy, with 95% Wilson confidence intervals. Main configurations trained with 3 seeds
+  (1000, 2000, 3000); reported as mean ± standard deviation across seeds.
+- **Budget:** batch 32 for all runs; compared at equal training steps (20k) and at equal training time
+  on the laptop GPU (Diffusion Policy 80k steps ≈ SmolVLA 20k steps).
 - **Data efficiency:** the same metrics after training both policies on the same random 10% (21 episodes)
   and 50% (103 episodes) of the demonstrations, with the same training budget (subsets in
   [configs/subsets.json](configs/subsets.json); the 50% subset contains the 10% one). Reported at fixed
   checkpoints (2k, 5k, 10k, 20k steps), without choosing the best one on the test seeds.
 - **Instruction robustness:** SmolVLA tested with the training instruction, 4 held-out paraphrases
   ([configs/prompts.json](configs/prompts.json)), the env id and an empty instruction.
-- **Latency:** time per action chunk and per action, batch size 1, on laptop GPU and CPU, PyTorch and ONNX.
+- **Latency:** time per action chunk and per executed action, batch size 1, on the laptop GPU (fp32, bf16)
+  and on the CPU limited to 4 threads; FLOPs per chunk as a hardware-independent cost.
 
 ## Results
 
-_In progress: one training seed per row (seeds 2000 and 3000 running)._ 100 episodes, same environment
-seeds for every policy; 95% confidence interval in brackets.
-All runs: [results/summary.csv](results/summary.csv).
+100 episodes per entry, same environment seeds for every policy. Mean ± standard deviation over training
+seeds where there are several (number of seeds in brackets); a single run's 95% Wilson interval is about
+±9 points.
 
-| Policy | Demos | Success rate | Avg. max coverage | Latency GPU | Latency CPU |
-|---|---|---|---|---|---|
-| Diffusion Policy (pretrained `lerobot/diffusion_pusht`) | 206 | 63% [53–72] | 0.93 | | |
-| SmolVLA, fine-tuned 20k steps | 206 | 43% [34–53] | 0.90 | | |
-| Diffusion Policy, from scratch, 20k steps | 206 | 14% [9–22] | 0.74 | | |
-| Diffusion Policy, from scratch, 20k steps | 103 | 14% [9–22] | 0.75 | | |
-| SmolVLA, fine-tuned 20k steps | 103 | 22% [15–31] | 0.69 | | |
-| Diffusion Policy, from scratch, 20k steps | 21 | 4% [2–10] | 0.38 | | |
-| SmolVLA, fine-tuned 20k steps | 21 | 2% [1–7] | 0.26 | | |
+**Main comparison, all 206 demos**
 
-**So far:** at the same training budget (20k steps, batch 32), SmolVLA beats Diffusion Policy from scratch
-once there are ~100 demos (206: 43% vs. 14%), and learns much faster (103 demos, 10k steps: 29% vs. 0%).
-Diffusion Policy is limited by training, not data, at this budget (103 and 206 demos both 14%); with 10× the
-training (the pretrained model) it reaches 63%. With 21 demos neither works. An equal *time* comparison
-(Diffusion Policy for 80k steps) is running. Details: [notes/04-low-data.md](notes/04-low-data.md).
+| Policy | Training | Success rate | Avg. max coverage |
+|---|---|---|---|
+| SmolVLA, fine-tuned | 20k steps (~4.5 h on the laptop GPU) | **42% ± 3** (3) | 0.87 |
+| Diffusion Policy, from scratch | 20k steps (~1.2 h) | 10% ± 4 (3) | 0.74 |
+| Diffusion Policy, from scratch | 80k steps (~4.4 h, equal time) | **52%** (1) | 0.91 |
+| Diffusion Policy, pretrained `lerobot/diffusion_pusht` | 200k steps × batch 64 | 63% (1) | 0.93 |
 
-**Instructions:** fine-tuned on PushT's single instruction, SmolVLA collapses with an empty or unexpected
-one (0–1%) and loses ~10 points on paraphrases. Training with 10 paraphrases and 10% empty instructions
-fixes that: empty 34%, held-out paraphrases 40% on average, training sentence 36% (within noise of 43%).
-Details: [notes/03-smolvla.md](notes/03-smolvla.md), [notes/04b-instructions.md](notes/04b-instructions.md).
-Also: executing the whole 50-action chunk instead of 8 actions drops SmolVLA from 43% to 10%.
+**Data scaling, same budget (20k steps, batch 32)**
+
+| Demos | Diffusion Policy | SmolVLA |
+|---|---|---|
+| 21 (10%) | 4% (1) | 2% (1) |
+| 103 (50%) | 14% ± 0 (2) | 22% (1, 2 more running) |
+| 206 (100%) | 10% ± 4 (3) | 42% ± 3 (3) |
+
+![Success vs. number of demos](results/figures/data_scaling.png)
+
+**SmolVLA: instructions at test time** (all demos, 20k steps)
+
+| Test instruction | Trained on one sentence | Trained with varied instructions |
+|---|---|---|
+| training sentence | 42% ± 3 (3) | 42% ± 8 (2) |
+| 4 held-out paraphrases (mean) | 33% (1) | 40% (2) |
+| "PushT-v0" (env id) | 1% (1) | 32% ± 7 (2) |
+| empty | 0% (1) | 35% ± 1 (2) |
+
+Details: [notes/04-low-data.md](notes/04-low-data.md), [notes/04b-instructions.md](notes/04b-instructions.md),
+[notes/03-smolvla.md](notes/03-smolvla.md). Latency: step 5, in progress.
 
 ## Reproduce
 
@@ -118,9 +149,13 @@ bash scripts/run_lowdata.sh A        # 10%; H = 50%
 # step 4b: SmolVLA with varied instructions (configs/prompts.json)
 bash scripts/run_prompts.sh
 
-# step 5: all 100-episode evaluations (skips finished runs), then the summary table
+# extra training seeds (2000, 3000) for the main configurations, with their evaluations
+bash scripts/run_seeds.sh 2000       # equal-time control: see the header of scripts/run_seeds.sh
+
+# all 100-episode evaluations (skips finished runs), the summary table and the figures
 bash scripts/run_evals.sh
 python scripts/collect_results.py    # results/summary.csv
+python scripts/make_plots.py         # results/figures/
 ```
 
 Exact package versions are in [requirements-lock.txt](requirements-lock.txt)
@@ -144,9 +179,11 @@ scripts/                  everything that runs, by step:
   run_lowdata.sh            4: train both policies on one subset
   train_smolvla_prompts.py  4b: SmolVLA training with varied instructions
   run_prompts.sh            4b: run it
-  run_evals.sh              5: all 100-episode evaluations
-  collect_results.py        5: gather evaluations into results/
-results/                  summary.csv and per-run metrics behind every number in this README
+  run_seeds.sh              4: extra training seeds, with evaluations
+  run_evals.sh              all 100-episode evaluations
+  collect_results.py        gather evaluations into results/summary.csv
+  make_plots.py             figures in results/figures/
+results/                  summary.csv, per-run metrics and figures behind every number in this README
 notes/                    my own notes per step
 outputs/                  plots, training runs, checkpoints and raw eval output (not committed)
 ```
@@ -158,6 +195,10 @@ pretrained models keep their own licenses.
 
 ## Limitations
 
-_To be filled in. Known so far: one simulated 2D task, one small dataset, a single laptop GPU.
-PushT has a single fixed instruction and 96×96 synthetic images, so it does not test what VLAs are built
-for (language-conditioned, multi-task generalisation); the comparison is about pretraining on a narrow task._
+- One simulated 2D task with one small dataset. PushT has a single fixed instruction and 96×96 synthetic
+  images, so it does not test what VLAs are built for (language-conditioned, multi-task generalisation);
+  the comparison is about pretraining on a narrow task.
+- One VLA and one baseline, both with LeRobot's default hyperparameters (no tuning for either).
+- The equal-time control has one seed so far; "equal time" refers to one laptop GPU (the ratio of step
+  costs depends on the hardware).
+- Low-data subsets: one random 10% subset and one 50% subset (nested), not several draws per size.
