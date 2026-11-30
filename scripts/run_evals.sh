@@ -87,4 +87,9 @@ for step in 002000 005000 010000 020000; do
   ck=outputs/train/dp_full_s1000/checkpoints/$step/pretrained_model
   [[ -d $ck ]] && run dp_full_s1000_${step}_n$N lerobot-eval --policy.path=$ck --policy.use_amp=false "${COMMON[@]}"
 done
+# Diffusion Policy on all demos with 80k steps: about the same wall-clock time as SmolVLA's 20k (equal-time control)
+for step in 010000 020000 040000 060000 080000; do
+  ck=outputs/train/dp_full80k_s1000/checkpoints/$step/pretrained_model
+  [[ -d $ck ]] && run dp_full80k_s1000_${step}_n$N lerobot-eval --policy.path=$ck --policy.use_amp=false "${COMMON[@]}"
+done
 echo "$(date +%H:%M) all done"

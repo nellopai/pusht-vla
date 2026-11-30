@@ -34,7 +34,7 @@ setting where a small specialised policy should be strongest. So the questions a
 | 2 | Evaluation pipeline, checked with the pretrained Diffusion Policy (`lerobot/diffusion_pusht`) | done |
 | 3 | SmolVLA: test run (memory, speed), then fine-tune on all demonstrations | done ([notes](notes/03-smolvla.md)) |
 | 4 | Low-data regime: Diffusion Policy and SmolVLA on 10% and 50% of the demonstrations | running ([notes](notes/04-low-data.md)) |
-| 4b | Instruction augmentation: fine-tune SmolVLA with varied instructions, test on held-out ones | running |
+| 4b | Instruction augmentation: fine-tune SmolVLA with varied instructions, test on held-out ones | done ([notes](notes/04b-instructions.md)) |
 | 5 | Benchmark: success rate and coverage on 100 episodes, robustness to visual perturbations, latency on GPU and CPU | |
 | 6 | Write-up: results table, trade-off plot, failure analysis, GIFs, limitations | |
 
@@ -72,23 +72,31 @@ Fixed before training, so the comparison is fair:
 
 ## Results
 
-_In progress._ 100 episodes, same seeds for every policy; 95% confidence interval in brackets.
+_In progress: one training seed per row (seeds 2000 and 3000 running)._ 100 episodes, same environment
+seeds for every policy; 95% confidence interval in brackets.
 All runs: [results/summary.csv](results/summary.csv).
 
 | Policy | Demos | Success rate | Avg. max coverage | Latency GPU | Latency CPU |
 |---|---|---|---|---|---|
 | Diffusion Policy (pretrained `lerobot/diffusion_pusht`) | 206 | 63% [53–72] | 0.93 | | |
 | SmolVLA, fine-tuned 20k steps | 206 | 43% [34–53] | 0.90 | | |
-| Diffusion Policy, from scratch, 20k steps | 206 | _running_ | | | |
+| Diffusion Policy, from scratch, 20k steps | 206 | 14% [9–22] | 0.74 | | |
 | Diffusion Policy, from scratch, 20k steps | 103 | 14% [9–22] | 0.75 | | |
 | SmolVLA, fine-tuned 20k steps | 103 | 22% [15–31] | 0.69 | | |
 | Diffusion Policy, from scratch, 20k steps | 21 | 4% [2–10] | 0.38 | | |
 | SmolVLA, fine-tuned 20k steps | 21 | 2% [1–7] | 0.26 | | |
 
-Side results on SmolVLA (details in [notes/03-smolvla.md](notes/03-smolvla.md)): executing the whole
-50-action chunk instead of 8 actions drops success from 43% to 10%; four held-out paraphrases of the instruction give
-24–40% (mean 33%), an empty or meaningless one ~0%. With 103 demos SmolVLA learns much faster than
-Diffusion Policy (29% vs. 0% at 10k steps); details in [notes/04-low-data.md](notes/04-low-data.md).
+**So far:** at the same training budget (20k steps, batch 32), SmolVLA beats Diffusion Policy from scratch
+once there are ~100 demos (206: 43% vs. 14%), and learns much faster (103 demos, 10k steps: 29% vs. 0%).
+Diffusion Policy is limited by training, not data, at this budget (103 and 206 demos both 14%); with 10× the
+training (the pretrained model) it reaches 63%. With 21 demos neither works. An equal *time* comparison
+(Diffusion Policy for 80k steps) is running. Details: [notes/04-low-data.md](notes/04-low-data.md).
+
+**Instructions:** fine-tuned on PushT's single instruction, SmolVLA collapses with an empty or unexpected
+one (0–1%) and loses ~10 points on paraphrases. Training with 10 paraphrases and 10% empty instructions
+fixes that: empty 34%, held-out paraphrases 40% on average, training sentence 36% (within noise of 43%).
+Details: [notes/03-smolvla.md](notes/03-smolvla.md), [notes/04b-instructions.md](notes/04b-instructions.md).
+Also: executing the whole 50-action chunk instead of 8 actions drops SmolVLA from 43% to 10%.
 
 ## Reproduce
 

@@ -1,4 +1,8 @@
 run,n_episodes,success_pct,ci95_low,ci95_high,avg_max_coverage,instruction
+dp_full_s1000_002000_n100,100,0.0,0.0,3.7,0.171,n/a (no language input)
+dp_full_s1000_005000_n100,100,0.0,0.0,3.7,0.246,n/a (no language input)
+dp_full_s1000_010000_n100,100,0.0,0.0,3.7,0.522,n/a (no language input)
+dp_full_s1000_020000_n100,100,14.0,8.5,22.1,0.744,n/a (no language input)
 dp_pretrained_n100,100,63.0,53.2,71.8,0.931,n/a (no language input)
 dp_subsetA_s1000_002000_n100,100,0.0,0.0,3.7,0.112,n/a (no language input)
 dp_subsetA_s1000_005000_n100,100,0.0,0.0,3.7,0.319,n/a (no language input)
@@ -19,6 +23,13 @@ smolvla_full_s1000_020000_a8_task-heldout2_n100,100,24.0,16.7,33.2,0.735,Positio
 smolvla_full_s1000_020000_a8_task-heldout3_n100,100,31.0,22.8,40.6,0.67,Drive the T into the outlined target region.
 smolvla_full_s1000_020000_a8_task-heldout4_n100,100,40.0,30.9,49.8,0.774,Bring the block onto the T-shaped mark.
 smolvla_full_s1000_020000_a8_task-paraphrase_n100,100,36.0,27.3,45.8,0.806,Move the T block so that it covers the green T.
+smolvla_promptaug_s1000_020000_a8_n100,100,36.0,27.3,45.8,0.874,Push the T-shaped block onto the T-shaped target.
+smolvla_promptaug_s1000_020000_a8_task-empty_n100,100,34.0,25.5,43.7,0.826,
+smolvla_promptaug_s1000_020000_a8_task-envid_n100,100,27.0,19.3,36.4,0.792,PushT-v0
+smolvla_promptaug_s1000_020000_a8_task-heldout2_n100,100,39.0,30.0,48.8,0.841,Position the T-shaped block over the goal.
+smolvla_promptaug_s1000_020000_a8_task-heldout3_n100,100,37.0,28.2,46.8,0.865,Drive the T into the outlined target region.
+smolvla_promptaug_s1000_020000_a8_task-heldout4_n100,100,40.0,30.9,49.8,0.856,Bring the block onto the T-shaped mark.
+smolvla_promptaug_s1000_020000_a8_task-paraphrase_n100,100,44.0,34.7,53.8,0.864,Move the T block so that it covers the green T.
 smolvla_subsetA_s1000_002000_a8_n100,100,0.0,0.0,3.7,0.188,Push the T-shaped block onto the T-shaped target.
 smolvla_subsetA_s1000_005000_a8_n100,100,0.0,0.0,3.7,0.223,Push the T-shaped block onto the T-shaped target.
 smolvla_subsetA_s1000_010000_a8_n100,100,0.0,0.0,3.7,0.229,Push the T-shaped block onto the T-shaped target.

@@ -30,7 +30,9 @@ demos the specialist wins (Diffusion Policy 63% vs. SmolVLA 43%, see [03-smolvla
 |---|---|
 | Both policies, subset A (10%) | done 2026-11-26 (DP 68 min, SmolVLA 4.5 h) |
 | Both policies, subset H (50%) | done 2026-11-27 (SmolVLA interrupted overnight by Windows sleep, resumed) |
-| Diffusion Policy from scratch, all 206 demos, same budget | queued 2026-11-27 (control, see below) |
+| Diffusion Policy from scratch, all 206 demos, same budget | done 2026-11-27 (control, see below) |
+| Diffusion Policy, all 206 demos, 80k steps (equal time) | running 2026-11-30 |
+| Seeds 2000 and 3000 for the main runs | running 2026-11-30 |
 | Both policies, subset B (10%) | dropped for now (see below) |
 
 ## Results: subset A (21 demos)
@@ -91,10 +93,31 @@ our budget). Diffusion Policy from scratch on all 206 demos with the same 20k st
 shows whether DP beats SmolVLA on all data at equal compute. Prediction from the "learn to see" argument:
 near 0% at 5k as well, but a faster climb than on 103 demos.
 
+## Control: Diffusion Policy from scratch on all 206 demos, same budget
+
+| Checkpoint | DP, 206 demos | DP, 103 demos | SmolVLA, 206 demos |
+|---|---|---|---|
+| 2k | 0% (0.17) | 0% (0.21) | – |
+| 5k | 0% (0.25) | 0% (0.29) | 5% (0.59) |
+| 10k | 0% (0.52) | 0% (0.52) | 29% (0.75) |
+| 20k | 14% [9–22] (0.74) | 14% [9–22] (0.75) | 43% [34–53] (0.90) |
+
+- Checked that these are different models (different weights, 25,650 vs. 12,603 frames, only 4 of the 14
+  successful episodes shared): the identical 14% is a coincidence of the totals.
+- **At this budget DP is limited by training, not data:** doubling the demos changes nothing. The prediction
+  from the "learn to see" argument held for the first half (0% at 5k), not for "faster climb with more data".
+- **At equal steps SmolVLA wins clearly on all data** (43% vs. 14%, p < 0.001). The step 3 comparison (DP
+  63% vs. SmolVLA 43%) only holds when DP gets 10× the training.
+- Caveat: equal steps ≠ equal compute. A SmolVLA step takes ~4× longer than a DP step on the laptop GPU,
+  so a DP run with 80k steps (≈ the same wall-clock time) is the equal-time control.
+- The DP run was interrupted at step ~9,600 (it shared the GPU by mistake) and resumed from the step-9k
+  checkpoint with optimizer state; the data order after the resume differs from an uninterrupted run.
+
 ## Lessons
 
 - Fix the training budget in steps, not epochs: steps are updates; repeating a tiny dataset doesn't
   replace them, and denoising losses see a new noise level per sample anyway.
 - Check the training loss against the full-data run: much lower loss on less data = memorisation.
+- Never find a process to wait for by searching its name (the search matches itself); write the PID in.
 - Keep a long-running Windows laptop on AC and disable sleep on battery too: the SmolVLA run stopped twice
   (78 min and ~9.5 h) because Windows slept; the log shows it as a gap in elapsed time, not an error.
