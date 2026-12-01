@@ -27,7 +27,54 @@ Cost of one chunk:
 
 ## Results: latency
 
-_To be filled in._
+`scripts/latency.py`, batch size 1, one real frame, laptop on AC power (a first run on battery was 40% slower
+for Diffusion Policy: the GPU is power-capped on battery). Median of 50 (GPU) / 10 (CPU) chunks after warm-up;
+raw numbers in `results/latency.json`.
+
+| Policy | Success | GPU fp32 | GPU bf16 | CPU, 4 threads | GFLOPs/chunk | Fits 800 ms? |
+|---|---|---|---|---|---|---|
+| Diffusion Policy, DDPM 100 steps (default) | 63% | 2,030 ms | 1,581 ms | 5,335 ms | 235 | no |
+| Diffusion Policy, DDIM 20 steps | 60% | 410 ms | 326 ms | 1,034 ms | 48 | GPU only |
+| **Diffusion Policy, DDIM 10 steps** | **61%** | **208 ms** | 176 ms | **560 ms** | 25 | **GPU and CPU** |
+| SmolVLA, 10 flow steps | 42% ± 3 | 718 ms | 670 ms | 5,934 ms | 358 | GPU only |
+
+Diffusion Policy rows: the pretrained `lerobot/diffusion_pusht` (263M parameters); SmolVLA 450M. All rows from
+one run; between runs SmolVLA varied by ~15% (625 ms in an earlier run).
+
+**Fewer sampling steps for Diffusion Policy** (pretrained model, 100 episodes; only the sampler changes, no
+retraining):
+
+| Sampler | Success | Coverage |
+|---|---|---|
+| DDPM, 100 steps (default) | 63% [53–72] | 0.93 |
+| DDPM, 50 steps | 62% [52–71] | 0.95 |
+| DDIM, 50 steps | 68% [58–76] | 0.94 |
+| DDIM, 20 steps | 60% [50–69] | 0.96 |
+| DDIM, 10 steps | 61% [51–70] | 0.96 |
+
+- **DDIM with 10 steps keeps the success rate (61% vs. 63%, within noise) at 10× less compute.** DDIM is a
+  deterministic sampler designed for large steps; same trained network.
+- **With it, Diffusion Policy is the fastest policy:** ~3.5× faster than SmolVLA on the GPU and ~10×
+  on the CPU, and the only one meeting the 10 Hz budget on a 4-thread CPU.
+- **SmolVLA's speed advantage in the first comparison came from Diffusion Policy's default sampler
+  (100 DDPM steps), not from the method.** A fair latency comparison has to tune the inference settings
+  of both, as for SmolVLA's flow steps (5 steps were also free).
+- bf16 helps little for either.
+
+**Why FLOPs don't predict latency** (torch profiler, one chunk on the GPU, default samplers):
+
+| Policy | GPU kernels per chunk | GPU busy | Wall time |
+|---|---|---|---|
+| Diffusion Policy | 37,062 | 2,005 ms | 2,089 ms |
+| SmolVLA | 13,928 | 71 ms | 547 ms |
+
+- **SmolVLA is launch-bound:** the GPU computes for 13% of the time; the rest is the CPU launching ~14k
+  small kernels one by one (Python and launch overhead, higher under WSL2).
+- **Diffusion Policy keeps the GPU busy, but 54% of GPU time is cuDNN memory-layout conversion**
+  (`nchwToNhwc`, 5,234 calls) and only 40% the convolutions themselves. `cudnn.benchmark` doesn't help
+  (2,245 ms vs. 2,086 ms); disabling TF32 gains 8% (1,919 ms). Removing the conversions needs a compiled or
+  exported deployment (torch.compile, ONNX/TensorRT): next step, outside v1.
+- Lesson: at batch size 1, measure; parameter counts and FLOPs mislead.
 
 ## Flow-matching steps (SmolVLA, all demos, 20k, seed 1000)
 
@@ -49,17 +96,21 @@ nothing like it was seen in training. Same 100 start positions as all other eval
 
 | Model | Clean | Dark | Noise |
 |---|---|---|---|
-| SmolVLA, all demos, 20k, seed 2000 | 39% (0.89) | 7% (0.58) | 1% (0.33) |
-| SmolVLA, all demos, 20k, seed 3000 | 45% (0.83) | 19% (0.59) | 0% (0.31) |
-| Diffusion Policy, all demos, 80k, seed 1000 | 52% (0.91) | 14% (0.82) | 54% (0.93) |
+| SmolVLA, default (action expert only), seeds 1000 / 2000 / 3000 | 43 / 39 / 45% | 11 / 7 / 19% | 2 / 1 / 0% |
+| SmolVLA, VLM unfrozen, vision encoder frozen (seed 1000) | 38% (0.75) | 21% (0.53) | 0% (0.23) |
+| SmolVLA, vision encoder and VLM unfrozen (seed 1000) | **69%** (0.91) | **54%** (0.88) | **54%** (0.91) |
+| Diffusion Policy, 80k steps, seeds 1000 / 2000 / 3000 | 52 / 51 / 68% | 14 / 14 / 2% | 54 / 43 / 51% |
+| Diffusion Policy, pretrained | 63% (0.93) | 13% (0.80) | 60% (0.96) |
 
-Success rate, average maximum coverage in brackets.
+Success rate, average maximum coverage in brackets; 100 episodes each, all demos, 20k steps for SmolVLA.
 
-- **Darker images hurt both** about equally (SmolVLA 42% → 13% on average, DP 52% → 14%).
-- **Pixel noise breaks SmolVLA (0–1%) and doesn't affect Diffusion Policy (54%).** Pretraining does not
-  imply robustness here.
-- Hypotheses (not tested yet): SmolVLA's vision encoder is frozen, pretrained on clean natural images and
-  never adapted to PushT; the 96×96 image is upscaled to its much larger input, so pixel noise becomes
-  large blotches. Diffusion Policy's ResNet-18 is trained on PushT itself with random-crop augmentation,
-  and its downsampling averages out pixel noise.
-- Caveats: one DP seed, two SmolVLA seeds, one strength per perturbation.
+- **Default SmolVLA collapses under pixel noise (0–2%, 3 seeds); Diffusion Policy is barely affected**
+  (49% ± 6 over 3 seeds, 60% for the pretrained model). **Darker images hurt both** (~10–13%).
+- **The frozen vision encoder is the cause.** Unfreezing everything (393M trainable parameters instead of
+  ~100M) gives the best results in the study: 69% clean, 54% under both perturbations. Unfreezing only the
+  language/fusion layers (306M trainable, vision encoder frozen) changes nothing (38%, 21%, 0%). So the
+  87M-parameter vision encoder, pretrained on natural images, doesn't transfer to PushT's 96×96 synthetic
+  images until it is adapted; once adapted, it is also robust.
+- Cost: full fine-tuning was ~2× slower per step than the default on a 48 GB NVIDIA GPU and needs more memory
+  than the 8 GB laptop GPU (AdamW keeps two extra copies of every trainable weight).
+- Caveats: one seed per unfrozen SmolVLA variant; one strength per perturbation.

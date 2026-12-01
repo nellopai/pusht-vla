@@ -43,7 +43,7 @@ def curve(rows, **match):
     for r in rows:
         if all(str(r[k]) == str(v) for k, v in match.items()) and r["actions_per_chunk"] == "8" \
                 and r["flow_steps"] in ("", "10") and r["test_instruction"] in ("n/a", "training sentence") \
-                and r.get("perturbation", "none") == "none":
+                and r.get("perturbation", "none") == "none" and r.get("dp_sampler", "") in ("", "DDPM 100"):
             out[int(r["checkpoint_step"])].append(float(r["success_pct"]))
     return dict(sorted(out.items()))
 
@@ -69,7 +69,7 @@ def training_curves(rows):
             for x, vals in zip(xs, c.values()):
                 if len(vals) > 1:
                     ax.scatter([x] * len(vals), vals, s=14, color=color, alpha=0.45, lw=0, zorder=2)
-        pre = [float(r["success_pct"]) for r in rows if r["training"].startswith("pretrained")]
+        pre = [float(r["success_pct"]) for r in rows if r["run"] == "dp_pretrained_n100"]
         if pre:
             ax.axhline(pre[0], color=INK2, lw=1, ls=":", zorder=1)
             if not per_hour:

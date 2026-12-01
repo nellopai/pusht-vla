@@ -1,0 +1,142 @@
+{
+  "costs": {
+    "Diffusion Policy": {
+      "params_M": 262.7,
+      "gflops_per_chunk": 235.1
+    },
+    "Diffusion Policy, DDIM 20": {
+      "params_M": 262.7,
+      "gflops_per_chunk": 48.0
+    },
+    "Diffusion Policy, DDIM 10": {
+      "params_M": 262.7,
+      "gflops_per_chunk": 24.6
+    },
+    "SmolVLA": {
+      "params_M": 450.0,
+      "gflops_per_chunk": 357.8
+    }
+  },
+  "latency": [
+    {
+      "policy": "Diffusion Policy",
+      "device": "cuda",
+      "precision": "fp32",
+      "chunk_ms_median": 2030.1,
+      "chunk_ms_p95": 2082.6,
+      "per_action_ms": 253.8,
+      "fits_800ms": false,
+      "n_reps": 50
+    },
+    {
+      "policy": "Diffusion Policy",
+      "device": "cuda",
+      "precision": "bf16",
+      "chunk_ms_median": 1581.2,
+      "chunk_ms_p95": 1969.8,
+      "per_action_ms": 197.6,
+      "fits_800ms": false,
+      "n_reps": 50
+    },
+    {
+      "policy": "Diffusion Policy",
+      "device": "cpu (4 threads)",
+      "precision": "fp32",
+      "chunk_ms_median": 5335.1,
+      "chunk_ms_p95": 5511.1,
+      "per_action_ms": 666.9,
+      "fits_800ms": false,
+      "n_reps": 10
+    },
+    {
+      "policy": "Diffusion Policy, DDIM 20",
+      "device": "cuda",
+      "precision": "fp32",
+      "chunk_ms_median": 410.2,
+      "chunk_ms_p95": 416.9,
+      "per_action_ms": 51.3,
+      "fits_800ms": true,
+      "n_reps": 50
+    },
+    {
+      "policy": "Diffusion Policy, DDIM 20",
+      "device": "cuda",
+      "precision": "bf16",
+      "chunk_ms_median": 325.8,
+      "chunk_ms_p95": 478.9,
+      "per_action_ms": 40.7,
+      "fits_800ms": true,
+      "n_reps": 50
+    },
+    {
+      "policy": "Diffusion Policy, DDIM 20",
+      "device": "cpu (4 threads)",
+      "precision": "fp32",
+      "chunk_ms_median": 1034.3,
+      "chunk_ms_p95": 1138.1,
+      "per_action_ms": 129.3,
+      "fits_800ms": false,
+      "n_reps": 10
+    },
+    {
+      "policy": "Diffusion Policy, DDIM 10",
+      "device": "cuda",
+      "precision": "fp32",
+      "chunk_ms_median": 207.6,
+      "chunk_ms_p95": 237.3,
+      "per_action_ms": 26.0,
+      "fits_800ms": true,
+      "n_reps": 50
+    },
+    {
+      "policy": "Diffusion Policy, DDIM 10",
+      "device": "cuda",
+      "precision": "bf16",
+      "chunk_ms_median": 176.4,
+      "chunk_ms_p95": 302.3,
+      "per_action_ms": 22.1,
+      "fits_800ms": true,
+      "n_reps": 50
+    },
+    {
+      "policy": "Diffusion Policy, DDIM 10",
+      "device": "cpu (4 threads)",
+      "precision": "fp32",
+      "chunk_ms_median": 560.3,
+      "chunk_ms_p95": 606.8,
+      "per_action_ms": 70.0,
+      "fits_800ms": true,
+      "n_reps": 10
+    },
+    {
+      "policy": "SmolVLA",
+      "device": "cuda",
+      "precision": "fp32",
+      "chunk_ms_median": 718.1,
+      "chunk_ms_p95": 782.3,
+      "per_action_ms": 89.8,
+      "fits_800ms": true,
+      "n_reps": 50
+    },
+    {
+      "policy": "SmolVLA",
+      "device": "cuda",
+      "precision": "bf16",
+      "chunk_ms_median": 669.9,
+      "chunk_ms_p95": 1013.1,
+      "per_action_ms": 83.7,
+      "fits_800ms": true,
+      "n_reps": 50
+    },
+    {
+      "policy": "SmolVLA",
+      "device": "cpu (4 threads)",
+      "precision": "fp32",
+      "chunk_ms_median": 5934.2,
+      "chunk_ms_p95": 6293.2,
+      "per_action_ms": 741.8,
+      "fits_800ms": false,
+      "n_reps": 10
+    }
+  ]
+}

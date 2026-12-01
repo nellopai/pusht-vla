@@ -52,6 +52,13 @@ for fs in 5 2; do
     "${SMOLVLA_ARGS[@]}" "${COMMON[@]}"
 done
 
+# Ablation: fewer denoising steps for the pretrained Diffusion Policy (default DDPM, 100 steps); no retraining
+for cfg in ddpm-50 ddim-50 ddim-20 ddim-10; do
+  sched=${cfg%-*}; steps=${cfg#*-}
+  run dp_pretrained_${sched}${steps}_n$N lerobot-eval --policy.path=outputs/models/diffusion_pusht_migrated \
+    --policy.use_amp=false --policy.noise_scheduler_type=${sched^^} --policy.num_inference_steps=$steps "${COMMON[@]}"
+done
+
 # Instruction sensitivity: same policy, different text at test time.
 # "paraphrase" and heldout2-4 are the held-out sentences of configs/prompts.json (never used in training).
 declare -A TASKS=([envid]="PushT-v0" [empty]="")

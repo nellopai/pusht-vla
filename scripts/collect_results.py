@@ -15,11 +15,11 @@ EVAL_DIR = Path("outputs/eval")
 OUT = Path("results")
 (OUT / "runs").mkdir(parents=True, exist_ok=True)
 
-DEMOS = {"full": 206, "full80k": 206, "pretrained": 206, "promptaug": 206, "subsetA": 21, "subsetB": 21, "subsetH": 103}
+DEMOS = {"full": 206, "full80k": 206, "pretrained": 206, "promptaug": 206, "subsetA": 21, "subsetB": 21, "subsetH": 103, "fullft": 206, "vlmft": 206}
 NAME = re.compile(
-    r"^(?P<policy>dp|smolvla)_(?P<data>pretrained|full80k|full|promptaug|subset[ABH])"
+    r"^(?P<policy>dp|smolvla)_(?P<data>pretrained|full80k|fullft|vlmft|full|promptaug|subset[ABH])"
     r"(?:_s(?P<seed>\d+))?(?:_(?P<step>\d{6}))?(?:_a(?P<actions>\d+))?"
-    r"(?:_task-(?P<task>\w+))?(?:_flow(?P<flow>\d+))?(?:_perturb-(?P<perturb>\w+))?_n\d+$"
+    r"(?:_task-(?P<task>\w+))?(?:_flow(?P<flow>\d+))?(?:_(?P<sampler>ddpm|ddim)(?P<nsteps>\d+))?(?:_perturb-(?P<perturb>\w+))?_n\d+$"
 )
 
 
@@ -33,7 +33,9 @@ def parse(name):
     return {
         "policy": "Diffusion Policy" if g["policy"] == "dp" else "SmolVLA",
         "training": "pretrained (lerobot/diffusion_pusht)" if pretrained
-        else "instruction augmentation" if g["data"] == "promptaug" else "standard",
+        else "instruction augmentation" if g["data"] == "promptaug"
+        else "full fine-tuning (vision encoder and VLM unfrozen)" if g["data"] == "fullft"
+        else "VLM unfrozen, vision encoder frozen" if g["data"] == "vlmft" else "standard",
         "demos": DEMOS[g["data"]],
         "subset": g["data"] if g["data"].startswith("subset") else "all",
         "planned_steps": 200000 if pretrained else 80000 if g["data"] == "full80k" else 20000,
@@ -41,6 +43,7 @@ def parse(name):
         "seed": int(g["seed"]) if g["seed"] else "",
         "actions_per_chunk": int(g["actions"]) if g["actions"] else 8,
         "flow_steps": (int(g["flow"]) if g["flow"] else 10) if g["policy"] == "smolvla" else "",
+        "dp_sampler": (f"{g['sampler'].upper()} {g['nsteps']}" if g["sampler"] else "DDPM 100") if g["policy"] == "dp" else "",
         "test_instruction": "n/a" if g["policy"] == "dp" else (g["task"] or "training sentence"),
         "perturbation": g["perturb"] or "none",
     }
