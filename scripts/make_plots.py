@@ -42,7 +42,8 @@ def curve(rows, **match):
     out = defaultdict(list)
     for r in rows:
         if all(str(r[k]) == str(v) for k, v in match.items()) and r["actions_per_chunk"] == "8" \
-                and r["flow_steps"] in ("", "10") and r["test_instruction"] in ("n/a", "training sentence"):
+                and r["flow_steps"] in ("", "10") and r["test_instruction"] in ("n/a", "training sentence") \
+                and r.get("perturbation", "none") == "none":
             out[int(r["checkpoint_step"])].append(float(r["success_pct"]))
     return dict(sorted(out.items()))
 

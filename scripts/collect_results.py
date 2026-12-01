@@ -19,7 +19,7 @@ DEMOS = {"full": 206, "full80k": 206, "pretrained": 206, "promptaug": 206, "subs
 NAME = re.compile(
     r"^(?P<policy>dp|smolvla)_(?P<data>pretrained|full80k|full|promptaug|subset[ABH])"
     r"(?:_s(?P<seed>\d+))?(?:_(?P<step>\d{6}))?(?:_a(?P<actions>\d+))?"
-    r"(?:_task-(?P<task>\w+))?(?:_flow(?P<flow>\d+))?_n\d+$"
+    r"(?:_task-(?P<task>\w+))?(?:_flow(?P<flow>\d+))?(?:_perturb-(?P<perturb>\w+))?_n\d+$"
 )
 
 
@@ -42,6 +42,7 @@ def parse(name):
         "actions_per_chunk": int(g["actions"]) if g["actions"] else 8,
         "flow_steps": (int(g["flow"]) if g["flow"] else 10) if g["policy"] == "smolvla" else "",
         "test_instruction": "n/a" if g["policy"] == "dp" else (g["task"] or "training sentence"),
+        "perturbation": g["perturb"] or "none",
     }
 
 

@@ -28,6 +28,11 @@ policy, up to 3 training seeds.
    drops SmolVLA from 43% to 10%; 5 flow-matching steps instead of 10 cost nothing (43%), 2 steps cost 15
    points.
 
+5. **Pretraining doesn't imply robustness.** Under pixel noise (σ = 25) SmolVLA collapses to 0–1% while
+   Diffusion Policy is unaffected (54%); 40% darker images hurt both (to ~13–14%). A frozen encoder
+   pretrained on clean natural images can be more fragile to sensor noise than a small encoder trained on
+   the task (hypothesis; 2 SmolVLA seeds, 1 Diffusion Policy seed).
+
 ![Success vs. training steps and vs. training time](results/figures/training_curves.png)
 
 Details per step in [notes/](notes/); every number traces back to [results/summary.csv](results/summary.csv).
@@ -127,7 +132,8 @@ seeds where there are several (number of seeds in brackets); a single run's 95% 
 | empty | 0% (1) | 35% ± 1 (2) |
 
 Details: [notes/04-low-data.md](notes/04-low-data.md), [notes/04b-instructions.md](notes/04b-instructions.md),
-[notes/03-smolvla.md](notes/03-smolvla.md). Latency: step 5, in progress.
+[notes/03-smolvla.md](notes/03-smolvla.md). Robustness and flow steps: [notes/05-latency.md](notes/05-latency.md);
+latency in progress.
 
 ## Reproduce
 
@@ -180,6 +186,7 @@ scripts/                  everything that runs, by step:
   train_smolvla_prompts.py  4b: SmolVLA training with varied instructions
   run_prompts.sh            4b: run it
   run_seeds.sh              4: extra training seeds, with evaluations
+  eval_perturbed.py         5: evaluation under visual perturbations (robustness)
   run_evals.sh              all 100-episode evaluations
   collect_results.py        gather evaluations into results/summary.csv
   make_plots.py             figures in results/figures/
