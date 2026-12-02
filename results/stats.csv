@@ -1,0 +1,8 @@
+comparison,n_seeds_a,n_seeds_b,diff_pct,ci95_low,ci95_high,p,method,note,p_holm
+"1 equal steps: SmolVLA vs DP (20k, 206 demos)",3,3,32.3,22.7,42.0,0.0001,hierarchical paired bootstrap,,0.0007
+2 equal time: DP 80k vs SmolVLA 20k (206 demos),3,3,14.7,1.3,29.0,0.0324,hierarchical paired bootstrap,,0.0782
+"3 data: SmolVLA vs DP (20k, 103 demos)",3,3,21.0,8.0,33.7,0.0018,hierarchical paired bootstrap,,0.0072
+4 fine-tuning: unfrozen vs default SmolVLA,3,3,22.3,10.3,34.0,0.0008,hierarchical paired bootstrap,,0.0040
+5 robustness (noise): DP 80k vs SmolVLA default,3,3,48.3,38.3,57.7,0.0001,hierarchical paired bootstrap,,0.0007
+"6 instructions: augmented vs single-sentence, held-out (seed 1000)",1,1,7.2,1.1,13.4,0.0261,"McNemar, 4 sentences x 100 starts",94 vs 65 discordant,0.0782
+7 sampler: DP DDIM 10 vs DDPM 100 (pretrained),1,1,-2.0,-13.8,9.8,0.8679,McNemar,17 vs 19 discordant,0.8679

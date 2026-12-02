@@ -14,16 +14,18 @@ policy, up to 3 training seeds.
 
 1. **Who wins depends on what you hold equal.** At equal training *steps*, SmolVLA wins clearly
    (all 206 demos, 20k steps: **42% ± 3** vs. **10% ± 4**, 3 seeds each). At equal training *time* on the
-   laptop GPU (Diffusion Policy steps are ~4× cheaper), Diffusion Policy overtakes: **57% ± 10** after 80k
-   steps in ~4.4 h vs. SmolVLA's 42% ± 3 in ~4.5 h (3 seeds each). With SmolVLA's default recipe (frozen
-   vision-language backbone), pretraining buys faster learning per step, not a better end result.
+   laptop GPU (Diffusion Policy steps are ~4× cheaper), Diffusion Policy matches or exceeds it: **57% ± 10**
+   after 80k steps in ~4.4 h vs. SmolVLA's 42% ± 3 in ~4.5 h (3 seeds each; +15 points [+1, +29], not
+   significant after correcting for 7 comparisons). With SmolVLA's default recipe (frozen vision-language
+   backbone), pretraining buys faster learning per step, not a better end result.
 2. **Pretraining needs a minimum of data.** At the same budget, SmolVLA pulls ahead from ~100 demos
    (103 demos: **33% ± 10** vs. **12% ± 3**, 3 seeds each) and learns much faster (all demos, 10k steps: 31% vs. 1%). With 21 demos both fail
    (2–4%).
 3. **An uninformative instruction is load-bearing.** Every PushT demo has the same sentence, yet SmolVLA
    collapses without it (empty instruction: 0%, the env id "PushT-v0": 1%) and loses ~10 points on
    paraphrases (33% on 4 held-out sentences). Training with 10 paraphrases and 10% empty instructions fixes
-   this: empty 34%, held-out paraphrases 40%, original sentence 42% (2 seeds).
+   the collapse (empty 34%, "PushT-v0" 32%, original sentence 42%; 2 seeds); the gain on held-out paraphrases
+   (40% vs. 33%) is not significant after correction.
 4. **Inference settings matter as much as training.** Executing the whole 50-action chunk instead of 8
    drops SmolVLA from 43% to 10%; 5 flow-matching steps instead of 10 cost nothing (43%), 2 steps cost 15
    points.
@@ -31,10 +33,10 @@ policy, up to 3 training seeds.
 5. **SmolVLA's frozen vision encoder is the bottleneck, for success and for robustness.** With the default
    recipe (only the action expert trained), SmolVLA collapses under pixel noise (0–2%, 3 seeds) while
    Diffusion Policy is barely affected (49% ± 6); 40% darker images hurt both (~10–13%). Unfreezing the
-   whole model raises SmolVLA to **69%** clean, **54%** dark and **54%** noisy, the best results in the
-   study. Unfreezing only the language/fusion layers (vision encoder frozen) changes nothing (38%, 21%, 0%):
-   the pretrained vision encoder doesn't transfer to PushT's 96×96 synthetic images until it is adapted
-   (1 seed per variant).
+   whole model raises SmolVLA to **65% ± 6** clean, 54% dark and 57% noisy (3 seeds), the best results in
+   the study. Unfreezing only the vision encoder (186M trainable parameters, 14.8 GiB GPU memory) gives the
+   same (70%, 49%, 63%); unfreezing only the language/fusion layers changes nothing (38%, 21%, 0%). The
+   pretrained vision encoder doesn't transfer to PushT's 96×96 synthetic images until it is adapted.
 
 6. **Inference speed depends on settings more than on architecture.** With its default sampler (100 DDPM
    steps), Diffusion Policy needs 2,030 ms per chunk on the laptop GPU vs. SmolVLA's 718 ms, and misses the
@@ -120,7 +122,8 @@ seeds where there are several (number of seeds in brackets); a single run's 95% 
 | SmolVLA, fine-tuned | 20k steps (~4.5 h on the laptop GPU) | **42% ± 3** (3) | 0.87 |
 | Diffusion Policy, from scratch | 20k steps (~1.2 h) | 10% ± 4 (3) | 0.74 |
 | Diffusion Policy, from scratch | 80k steps (~4.4 h, equal time) | **57% ± 10** (3) | 0.93 |
-| SmolVLA, vision encoder and VLM unfrozen | 20k steps | **69%** (1) | 0.91 |
+| SmolVLA, vision encoder and VLM unfrozen | 20k steps | **65% ± 6** (3) | 0.92 |
+| SmolVLA, vision encoder unfrozen only | 20k steps | **70%** (1) | 0.95 |
 | Diffusion Policy, pretrained `lerobot/diffusion_pusht` | 200k steps × batch 64 | 63% (1) | 0.93 |
 
 **Data scaling, same budget (20k steps, batch 32)**
@@ -144,6 +147,13 @@ seeds where there are several (number of seeds in brackets); a single run's 95% 
 
 Details: [notes/04-low-data.md](notes/04-low-data.md), [notes/04b-instructions.md](notes/04b-instructions.md),
 [notes/03-smolvla.md](notes/03-smolvla.md), robustness, flow steps and latency: [notes/05-latency.md](notes/05-latency.md).
+
+**Significance** of the planned comparisons ([scripts/stats.py](scripts/stats.py), [results/stats.csv](results/stats.csv)):
+hierarchical paired bootstrap over training seeds and the shared start positions (McNemar for single
+models), Holm-corrected for 7 comparisons. Significant: equal steps (+32 points), 103 demos (+21),
+unfrozen vs. default SmolVLA (+22), robustness to noise (DP +48). Not significant after correction: equal
+time (DP +15) and held-out instructions (+7). DDIM 10 vs. DDPM 100: no detectable difference (−2 points
+[−14, +10]).
 
 **Latency per action chunk** (batch size 1; laptop RTX 4060 GPU, or CPU limited to 4 threads; one run)
 
@@ -179,11 +189,14 @@ bash scripts/run_seeds.sh 2000       # equal-time control: see the header of scr
 # SmolVLA with unfrozen weights (needs > 8 GB GPU memory; evaluated like the other SmolVLA runs)
 bash scripts/train_smolvla.sh smolvla_fullft_s1000 --seed=1000 --policy.freeze_vision_encoder=false --policy.train_expert_only=false
 bash scripts/train_smolvla.sh smolvla_vlmft_s1000 --seed=1000 --policy.freeze_vision_encoder=true --policy.train_expert_only=false
+LEROBOT_TRAIN="python scripts/train_smolvla_visionft.py" bash scripts/train_smolvla.sh smolvla_visionft_s1000 --seed=1000 \
+  --policy.train_expert_only=true --policy.freeze_vision_encoder=false   # vision encoder + action expert only
 
 # all 100-episode evaluations (skips finished runs), the summary table and the figures
 bash scripts/run_evals.sh
 python scripts/collect_results.py    # results/summary.csv
 python scripts/make_plots.py         # results/figures/
+python scripts/stats.py              # significance tests: results/stats.csv
 python scripts/latency.py            # step 5: results/latency.json (laptop on AC power)
 ```
 
@@ -207,6 +220,7 @@ scripts/                  everything that runs, by step:
   train_diffusion.sh        4: train Diffusion Policy from scratch
   run_lowdata.sh            4: train both policies on one subset
   train_smolvla_prompts.py  4b: SmolVLA training with varied instructions
+  train_smolvla_visionft.py 5: SmolVLA training with only the vision encoder unfrozen
   run_prompts.sh            4b: run it
   run_seeds.sh              4: extra training seeds, with evaluations
   eval_perturbed.py         5: evaluation under visual perturbations (robustness)
@@ -214,6 +228,7 @@ scripts/                  everything that runs, by step:
   run_evals.sh              all 100-episode evaluations
   collect_results.py        gather evaluations into results/summary.csv
   make_plots.py             figures in results/figures/
+  stats.py                  significance tests for the planned comparisons
 results/                  summary.csv, per-run metrics and figures behind every number in this README
 notes/                    my own notes per step
 outputs/                  plots, training runs, checkpoints and raw eval output (not committed)
@@ -230,7 +245,7 @@ pretrained models keep their own licenses.
   images, so it does not test what VLAs are built for (language-conditioned, multi-task generalisation);
   the comparison is about pretraining on a narrow task.
 - One VLA and one baseline, both with LeRobot's default hyperparameters (no tuning for either).
-- "Equal time" refers to one laptop GPU (the ratio of step costs depends on the hardware). The unfrozen
-  SmolVLA variants have one seed each and need more memory than the 8 GB laptop GPU (trained on a
-  48 GB GPU).
+- "Equal time" refers to one laptop GPU (the ratio of step costs depends on the hardware). Unfrozen
+  SmolVLA needs more memory than the 8 GB laptop GPU (vision encoder only: 14.8 GiB at batch 32; trained on
+  a 48 GB GPU); the partial-unfreezing variants have one seed each.
 - Low-data subsets: one random 10% subset and one 50% subset (nested), not several draws per size.

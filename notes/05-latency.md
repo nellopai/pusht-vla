@@ -98,7 +98,8 @@ nothing like it was seen in training. Same 100 start positions as all other eval
 |---|---|---|---|
 | SmolVLA, default (action expert only), seeds 1000 / 2000 / 3000 | 43 / 39 / 45% | 11 / 7 / 19% | 2 / 1 / 0% |
 | SmolVLA, VLM unfrozen, vision encoder frozen (seed 1000) | 38% (0.75) | 21% (0.53) | 0% (0.23) |
-| SmolVLA, vision encoder and VLM unfrozen (seed 1000) | **69%** (0.91) | **54%** (0.88) | **54%** (0.91) |
+| SmolVLA, vision encoder unfrozen only (seed 1000) | **70%** (0.95) | 49% (0.88) | **63%** (0.90) |
+| SmolVLA, vision encoder and VLM unfrozen, seeds 1000 / 2000 / 3000 | **69 / 67 / 58%** | 54 / 57 / 50% | 54 / 61 / 55% |
 | Diffusion Policy, 80k steps, seeds 1000 / 2000 / 3000 | 52 / 51 / 68% | 14 / 14 / 2% | 54 / 43 / 51% |
 | Diffusion Policy, pretrained | 63% (0.93) | 13% (0.80) | 60% (0.96) |
 
@@ -107,10 +108,14 @@ Success rate, average maximum coverage in brackets; 100 episodes each, all demos
 - **Default SmolVLA collapses under pixel noise (0–2%, 3 seeds); Diffusion Policy is barely affected**
   (49% ± 6 over 3 seeds, 60% for the pretrained model). **Darker images hurt both** (~10–13%).
 - **The frozen vision encoder is the cause.** Unfreezing everything (393M trainable parameters instead of
-  ~100M) gives the best results in the study: 69% clean, 54% under both perturbations. Unfreezing only the
+  ~100M) gives the best results in the study: 65% ± 6 clean, 54% dark, 57% noisy (3 seeds; +22 points
+  [+10, +34] over the default, significant after correction). Unfreezing only the vision encoder (186M
+  trainable, 14.8 GiB peak GPU memory at batch 32, `scripts/train_smolvla_visionft.py`) gives the same
+  (70%, 49%, 63%). Unfreezing only the
   language/fusion layers (306M trainable, vision encoder frozen) changes nothing (38%, 21%, 0%). So the
   87M-parameter vision encoder, pretrained on natural images, doesn't transfer to PushT's 96×96 synthetic
   images until it is adapted; once adapted, it is also robust.
 - Cost: full fine-tuning was ~2× slower per step than the default on a 48 GB NVIDIA GPU and needs more memory
   than the 8 GB laptop GPU (AdamW keeps two extra copies of every trainable weight).
-- Caveats: one seed per unfrozen SmolVLA variant; one strength per perturbation.
+- Caveats: one seed for the partial-unfreezing variants; one strength per perturbation. Vision-only
+  fine-tuning at batch 32 does not fit the 8 GB laptop GPU (spills into system memory, ~100× slower).
