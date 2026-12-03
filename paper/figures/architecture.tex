@@ -1,0 +1,48 @@
+% SmolVLA as used in this study: which parts each recipe trains.
+\begin{tikzpicture}[
+    font=\small,
+    box/.style={draw, rounded corners=2pt, minimum height=0.8cm, align=center, inner sep=4pt},
+    frozen/.style={box, fill=black!8},
+    expert/.style={box, fill=black!25},
+    io/.style={align=center, inner sep=2pt},
+    arr/.style={-{Latex[length=2mm]}, thick},
+  ]
+  % inputs
+  \node[io] (img)   at (0, 2.4) {image\\[-1pt]\scriptsize $96{\times}96 \to 512{\times}512$};
+  \node[io] (txt)   at (0, 1.2) {instruction};
+  \node[io] (state) at (0, 0.0) {state\\[-1pt]\scriptsize agent $x,y$};
+
+  % encoders
+  \node[frozen, minimum width=2.6cm] (vis) at (3.1, 2.4) {vision encoder\\[-1pt]\scriptsize SigLIP, 87M};
+  \node[frozen, minimum width=2.6cm] (tok) at (3.1, 1.2) {tokenizer};
+  \node[frozen, minimum width=2.6cm] (sp)  at (3.1, 0.0) {state projection};
+  \node[frozen, minimum width=1.6cm] (con) at (5.6, 2.4) {connector\\[-1pt]\scriptsize 64 tokens};
+
+  % language model
+  \node[frozen, text width=2.3cm, minimum height=3.2cm] (lm) at (8.3, 1.2)
+    {language model\\[-1pt]\scriptsize SmolLM2,\\[-1pt]\scriptsize first 16 layers\\[2pt]\scriptsize image, text and\\[-1pt]\scriptsize state tokens\\[-1pt]\scriptsize attend jointly};
+
+  % action expert
+  \node[expert, text width=2.8cm, minimum height=1.4cm] (ae) at (12.9, 1.2)
+    {action expert\\[-1pt]\scriptsize ${\sim}$100M, flow matching,\\[-1pt]\scriptsize 10 integration steps};
+  \node[io] (noise) at (12.9, 3.0) {noise};
+  \node[io] (act)   at (12.9, -0.6) {action chunk\\[-1pt]\scriptsize 50 actions};
+
+  \draw[arr] (img) -- (vis);
+  \draw[arr] (vis) -- (con);
+  \draw[arr] (con.east) -- (con.east -| lm.west);
+  \draw[arr] (txt) -- (tok);
+  \draw[arr] (tok) -- (lm.west |- tok);
+  \draw[arr] (state) -- (sp);
+  \draw[arr] (sp.east) -- (sp.east -| lm.west);
+  \draw[arr] (lm) -- node[above, font=\scriptsize] {features} node[below, font=\scriptsize] {(KV cache)} (ae);
+  \draw[arr] (noise) -- (ae);
+  \draw[arr] (ae) -- (act);
+
+  % legend: which recipe trains which part
+  \node[align=left, anchor=north west, font=\scriptsize] at (-0.6, -0.9) {%
+    \tikz\node[expert, minimum height=0.25cm, minimum width=0.4cm, inner sep=0pt]{}; trained in every recipe \quad
+    \tikz\node[frozen, minimum height=0.25cm, minimum width=0.4cm, inner sep=0pt]{}; frozen by default\\[2pt]
+    Recipes: \emph{default} trains the action expert (100M);
+    \emph{+ vision encoder} (186M); \emph{+ language model} (306M); \emph{everything unfrozen} (393M).};
+\end{tikzpicture}

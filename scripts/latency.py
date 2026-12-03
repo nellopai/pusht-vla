@@ -79,8 +79,12 @@ def make_dp(frame, scheduler=None, steps=None):
     return policy, pre(batch)
 
 
-def make_smolvla(frame):
+def make_smolvla(frame, steps=None):
+    """SmolVLA; optionally fewer flow-matching integration steps (inference setting, no retraining)."""
     policy = SmolVLAPolicy.from_pretrained(SMOLVLA_PATH)
+    if steps:
+        policy.config.num_steps = steps
+        policy.model.config.num_steps = steps
     pre, _ = make_pre_post_processors(policy.config, pretrained_path=SMOLVLA_PATH)
     batch = dict(frame)
     batch["observation.images.camera1"] = batch.pop("observation.image")  # same rename as in training
@@ -130,9 +134,13 @@ def main():
     rows, costs = [], {}
     policies = [
         ("Diffusion Policy", make_dp),
+        ("Diffusion Policy, DDPM 50", lambda f: make_dp(f, "DDPM", 50)),
+        ("Diffusion Policy, DDIM 50", lambda f: make_dp(f, "DDIM", 50)),
         ("Diffusion Policy, DDIM 20", lambda f: make_dp(f, "DDIM", 20)),
         ("Diffusion Policy, DDIM 10", lambda f: make_dp(f, "DDIM", 10)),
         ("SmolVLA", make_smolvla),
+        ("SmolVLA, 5 flow steps", lambda f: make_smolvla(f, 5)),
+        ("SmolVLA, 2 flow steps", lambda f: make_smolvla(f, 2)),
     ]
     for name, make in policies:
         policy, batch = make(frame)

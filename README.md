@@ -5,6 +5,8 @@ From imitation learning to a vision-language-action (VLA) model, on one simulate
 **Task:** PushT. An agent pushes a T-shaped block into a target pose (2D simulation, from the Diffusion Policy paper).
 **Hardware:** NVIDIA RTX 4060 Laptop GPU (8 GB), WSL2 / Ubuntu 24.04.
 **Library:** [Hugging Face LeRobot](https://huggingface.co/docs/lerobot)
+**Paper:** *When Does a Small VLA Pay Off? A Controlled Study of SmolVLA and Diffusion Policy on PushT*,
+[PDF](paper/main.pdf) (arXiv link follows).
 
 ## Key findings
 
@@ -15,10 +17,11 @@ policy, up to 3 training seeds.
 1. **Who wins depends on what you hold equal, and on how SmolVLA is fine-tuned.** At equal training *steps*,
    SmolVLA wins clearly (all 206 demos, 20k steps: **42% ± 3** vs. **10% ± 4**, 3 seeds each). But a SmolVLA
    step costs 3.8× a Diffusion Policy step (6.7× with the vision encoder unfrozen). At equal training *cost*
-   (~140k Diffusion-Policy-step equivalents, 3 seeds each), the ordering is: SmolVLA with the vision encoder
-   unfrozen **69% ± 4**, Diffusion Policy **59% ± 8**, SmolVLA with its default frozen recipe **45% ± 6**,
-   the same at ~70k equivalents. Each is at least as good as the next; the gaps (+10, +14 points) are not
-   significant with 3 seeds. The frozen recipe plateaus early; Diffusion Policy keeps improving.
+   (~140k Diffusion-Policy-step equivalents), the ordering is: SmolVLA with the vision encoder unfrozen
+   **68% ± 5**, Diffusion Policy **60% ± 7** (4 seeds each), SmolVLA with its default frozen recipe **45% ± 6**
+   (3 seeds). Each is at least as good as the next; the gaps (+8, +15 points) are not significant. At ~70k
+   equivalents the adapted SmolVLA is also ahead (55%), while Diffusion Policy and frozen SmolVLA are level
+   (39% vs. 41%). The frozen recipe plateaus early; Diffusion Policy keeps improving.
 2. **Pretraining needs a minimum of data.** At the same budget, SmolVLA pulls ahead from ~100 demos
    (103 demos: **33% ± 10** vs. **12% ± 3**, 3 seeds each; 49% with the vision encoder unfrozen, 1 seed) and
    learns much faster (all demos, 10k steps: 31% vs. 1%). With 21 demos every variant fails (2–4%).
@@ -35,16 +38,17 @@ policy, up to 3 training seeds.
    recipe (only the action expert trained), SmolVLA collapses under pixel noise (0–2%, 3 seeds) while
    Diffusion Policy is barely affected (49% ± 6); 40% darker images hurt both (~10–13%). Unfreezing only the
    vision encoder (186M trainable parameters, 14.8 GiB GPU memory) gives the best results in the study:
-   **69% ± 4** clean, **54% ± 4** dark, **61% ± 9** noisy (3 seeds); unfreezing everything gives about the
+   **68% ± 5** clean (4 seeds), **54% ± 4** dark, **61% ± 9** noisy (3 seeds); unfreezing everything gives about the
    same (65% ± 6, 54%, 57%), unfreezing only the language/fusion layers nothing (38%, 21%, 0%). The pretrained
    vision encoder doesn't transfer to PushT's 96×96 synthetic images until it is adapted.
 
 6. **Inference speed depends on settings more than on architecture.** With its default sampler (100 DDPM
-   steps), Diffusion Policy needs 2,030 ms per chunk on the laptop GPU vs. SmolVLA's 718 ms, and misses the
-   10 Hz budget (800 ms per 8-action chunk). With DDIM at 10 steps (no retraining) it keeps its success
-   (61% vs. 63%) and takes 208 ms on the GPU and 560 ms on a 4-thread CPU: the only policy that runs in real
-   time on the CPU. At batch size 1, FLOPs and parameter counts don't predict latency (SmolVLA is
-   launch-bound; Diffusion Policy spends half its GPU time on memory-layout conversions).
+   steps), Diffusion Policy needs 2,017 ms per chunk on the laptop GPU vs. SmolVLA's 685 ms, and misses the
+   10 Hz budget (800 ms per 8-action chunk). Tuned, both are fast on the GPU at unchanged success: Diffusion
+   Policy with DDIM at 10 steps 212 ms, SmolVLA with 5 flow steps 263 ms. On a 4-thread CPU only Diffusion
+   Policy with DDIM runs in real time (530 ms vs. 5.4 s). At batch size 1, FLOPs and parameter counts don't
+   predict latency (SmolVLA is launch-bound; Diffusion Policy spends half its GPU time on memory-layout
+   conversions).
 
 ![Success vs. training cost for the four policies](results/figures/equal_cost.png)
 
@@ -124,8 +128,8 @@ seeds where there are several (number of seeds in brackets); a single run's 95% 
 | Diffusion Policy, from scratch | 20k steps (~1.2 h) | 10% ± 4 (3) | 0.74 |
 | Diffusion Policy, from scratch | 80k steps (~4.4 h, equal time) | **57% ± 10** (3) | 0.93 |
 | SmolVLA, vision encoder and VLM unfrozen | 20k steps | **65% ± 6** (3) | 0.92 |
-| SmolVLA, vision encoder unfrozen only | 20k steps | **69% ± 4** (3) | 0.93 |
-| Diffusion Policy, from scratch | 140k steps (equal cost to vision-only SmolVLA) | 59% ± 8 (3) | 0.95 |
+| SmolVLA, vision encoder unfrozen only | 20k steps | **68% ± 5** (4) | 0.92 |
+| Diffusion Policy, from scratch | 140k steps (equal cost to vision-only SmolVLA) | 60% ± 7 (4) | 0.94 |
 | SmolVLA, frozen | 40k steps (equal cost) | 45% ± 6 (3) | 0.89 |
 | Diffusion Policy, pretrained `lerobot/diffusion_pusht` | 200k steps × batch 64 | 63% (1) | 0.93 |
 
@@ -155,17 +159,20 @@ Details: [notes/04-low-data.md](notes/04-low-data.md), [notes/04b-instructions.m
 hierarchical paired bootstrap over training seeds and the shared start positions (McNemar for single
 models), Holm-corrected for 9 comparisons. Significant: equal steps (+32 points), 103 demos (+21),
 unfrozen vs. default SmolVLA (+22), robustness to noise (DP +48). Not significant after correction: equal
-time on the laptop (DP +15), equal cost ~140k (vision-only SmolVLA vs. DP +10; DP vs. frozen SmolVLA +14) and
+time on the laptop (DP +15), equal cost ~140k (vision-only SmolVLA vs. DP +8, 4 seeds each; DP vs. frozen SmolVLA +15) and
 held-out instructions (+7). DDIM 10 vs. DDPM 100: no detectable difference (−2 points
 [−14, +10]).
 
-**Latency per action chunk** (batch size 1; laptop RTX 4060 GPU, or CPU limited to 4 threads; one run)
+**Latency per action chunk** (batch size 1; laptop RTX 4060 GPU, or CPU limited to 4 threads; one run, all settings)
 
-| Policy | Success | GFLOPs/chunk | GPU fp32 | CPU 4 threads | Fits 800 ms (10 Hz, 8 actions) |
-|---|---|---|---|---|---|
-| Diffusion Policy, DDPM 100 steps (default) | 63% | 235 | 2,030 ms | 5,335 ms | no |
-| Diffusion Policy, DDIM 10 steps | 61% | 25 | 208 ms | 560 ms | GPU and CPU |
-| SmolVLA, 10 flow steps | 42% ± 3 | 358 | 718 ms | 5,934 ms | GPU only |
+| Policy | Setting | Success | GFLOPs/chunk | GPU fp32 | CPU 4 threads | Fits 800 ms (10 Hz, 8 actions) |
+|---|---|---|---|---|---|---|
+| Diffusion Policy | DDPM 100 steps (default) | 63% | 235 | 2,017 ms | 4,565 ms | no |
+| Diffusion Policy | DDIM 10 steps | 61% | 25 | 212 ms | 530 ms | GPU and CPU |
+| SmolVLA | 10 flow steps (default) | 43% | 358 | 685 ms | 6,236 ms | GPU only |
+| SmolVLA | 5 flow steps | 43% | 305 | 263 ms | 5,416 ms | GPU only |
+
+All settings (DDPM/DDIM 50 and 20, 2 flow steps): [notes/05-latency.md](notes/05-latency.md), [results/latency.json](results/latency.json).
 
 ## Reproduce
 
@@ -234,6 +241,7 @@ scripts/                  everything that runs, by step:
   make_plots.py             figures in results/figures/ (incl. the equal-cost figure)
   stats.py                  significance tests for the planned comparisons
 results/                  summary.csv, per-run metrics and figures behind every number in this README
+paper/                    the technical report: LaTeX source, figures, make_arxiv.sh (upload package)
 notes/                    my own notes per step
 outputs/                  plots, training runs, checkpoints and raw eval output (not committed)
 ```

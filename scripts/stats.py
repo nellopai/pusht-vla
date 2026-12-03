@@ -60,7 +60,7 @@ def mcnemar(a, b):
     return d, d - 1.96 * se, d + 1.96 * se, p, f"{a_only} vs {b_only} discordant"
 
 
-def seeds(prefix, suffix, seed_list=(1000, 2000, 3000)):
+def seeds(prefix, suffix, seed_list=(1000, 2000, 3000, 4000, 5000)):
     return [f"{prefix}_s{s}_{suffix}" for s in seed_list]
 
 

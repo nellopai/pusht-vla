@@ -1,0 +1,51 @@
+% Diffusion Policy as used in this study: observation encoder, FiLM conditioning, 1D temporal U-Net, sampler loop.
+\begin{tikzpicture}[
+    font=\small,
+    box/.style={draw, rounded corners=2pt, minimum height=0.8cm, align=center, inner sep=4pt},
+    enc/.style={box, fill=black!8},
+    unet/.style={box, fill=black!25, minimum width=1.6cm},
+    io/.style={align=center, inner sep=2pt},
+    arr/.style={-{Latex[length=2mm]}, thick},
+  ]
+  % ---- observation encoder (left)
+  \node[io] (img)   at (0, 3.0) {images $t{-}1, t$\\[-1pt]\scriptsize $96{\times}96$ (crop $84{\times}84$)};
+  \node[io] (state) at (0, 1.8) {agent state\\[-1pt]\scriptsize $x,y$ at $t{-}1, t$};
+  \node[io] (k)     at (0, 0.6) {noise level $k$};
+  \node[enc, text width=2.3cm] (resnet) at (3.1, 3.0) {ResNet-18\\[-1pt]\scriptsize spatial softmax, 32 keypoints};
+  \node[enc, text width=2.3cm] (emb)    at (3.1, 0.6) {sinusoidal\\[-1pt]\scriptsize embedding};
+  \node[enc, text width=1.8cm, minimum height=3.2cm] (cond) at (6.0, 1.8)
+    {condition\\vector $c$\\[3pt]\scriptsize $2{\times}(64{+}2)$\\[-1pt]\scriptsize $+\,128 = 260$};
+  \draw[arr] (img) -- (resnet);
+  \draw[arr] (resnet.east) -- (resnet.east -| cond.west);
+  \draw[arr] (state) -- (state -| cond.west);
+  \draw[arr] (k) -- (emb);
+  \draw[arr] (emb.east) -- (emb.east -| cond.west);
+
+  % ---- 1D temporal U-Net, drawn as a U
+  \node[unet] (d1) at (11.8, 3.3) {down\\[-1pt]\scriptsize 512 ch, $T{=}16$};
+  \node[unet] (d2) at (11.8, 2.1) {down\\[-1pt]\scriptsize 1024 ch, $T{=}8$};
+  \node[unet] (d3) at (11.8, 0.9) {down\\[-1pt]\scriptsize 2048 ch, $T{=}4$};
+  \node[unet] (mid) at (13.8, -0.2) {middle\\[-1pt]\scriptsize 2048 ch};
+  \node[unet] (u3) at (15.8, 0.9) {up\\[-1pt]\scriptsize 2048 ch};
+  \node[unet] (u2) at (15.8, 2.1) {up\\[-1pt]\scriptsize 1024 ch};
+  \node[unet] (u1) at (15.8, 3.3) {up\\[-1pt]\scriptsize 512 ch};
+  \draw[arr] (d1) -- (d2); \draw[arr] (d2) -- (d3);
+  \draw[arr] (d3) |- (mid); \draw[arr] (mid) -| (u3);
+  \draw[arr] (u3) -- (u2); \draw[arr] (u2) -- (u1);
+  \foreach \a/\b in {d1/u1, d2/u2, d3/u3} \draw[->, gray] (\a) -- node[above, font=\scriptsize, text=gray] {skip} (\b);
+  \node[draw, dashed, rounded corners=4pt, inner sep=6pt, fit=(d1)(d3)(mid)(u1)(u3),
+        label={[font=\scriptsize]below:1D temporal U-Net (convolutions over time)}] (unetframe) {};
+
+  % ---- FiLM: one arrow into the U-Net frame, applied in every block
+  \draw[arr, densely dashed] (cond.east) -- node[above, font=\scriptsize, align=center]
+    {FiLM, in every block:} node[below, font=\scriptsize, align=center]
+    {$\gamma,\beta=\mathrm{Linear}(c)$\\[-1pt]$h\mapsto\gamma\odot h+\beta$} (cond.east -| unetframe.west);
+
+  % ---- input, output and sampler loop (over the top)
+  \node[io] (xin) at (11.8, 5.2) {noisy action chunk\\[-1pt]\scriptsize $16{\times}2$, starts as pure noise};
+  \node[io] (eps) at (15.8, 5.2) {predicted noise\\[-1pt]\scriptsize $16{\times}2$};
+  \draw[arr] (xin) -- (d1);
+  \draw[arr] (u1) -- (eps);
+  \draw[arr, rounded corners=4pt] (eps.north) -- ++(0, 0.45) -| node[pos=0.25, above, font=\scriptsize]
+    {sampler step (DDPM: 100 steps, DDIM: 10), repeated until a clean action chunk remains} (xin.north);
+\end{tikzpicture}

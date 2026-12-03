@@ -1,0 +1,528 @@
+\documentclass[11pt]{article}
+
+% ---------------------------------------------------------------- packages
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cleveref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,fit}
+
+% Placeholder marker for text still to write (remove before submission)
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\graphicspath{{../results/figures/}{figures/}}
+
+% ---------------------------------------------------------------- title
+\title{When Does a Small VLA Pay Off?\\
+  \large A Controlled Study of SmolVLA and Diffusion Policy on PushT}
+\author{Aniello Raffaele Patrone\\Independent Researcher}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ---------------------------------------------------------------- abstract
+\begin{abstract}
+Vision-language-action (VLA) models promise general robot policies built on pretrained vision-language
+models, but most results come from large GPUs, large datasets and multi-task benchmarks. We ask what a small
+pretrained VLA is worth on a single narrow task with a consumer GPU. We compare SmolVLA (450M parameters)
+with Diffusion Policy trained from scratch on PushT, using 100 evaluation episodes on fixed start positions,
+three training seeds for every headline configuration and paired significance tests. The answer depends on what is held
+equal and on how each method is configured. At equal training steps SmolVLA wins clearly (42\% vs.\ 10\%
+success) and needs fewer demonstrations. Its default recipe, however, keeps the vision encoder frozen: it collapses
+under pixel noise and without its training instruction, and at equal training compute Diffusion Policy matches
+it. Adapting only the vision encoder makes SmolVLA the most accurate and most robust policy in our study (68\%
+success, 54--61\% under perturbations) and at least as good as Diffusion Policy at equal compute. Conversely,
+Diffusion Policy's apparent inference cost disappears with a 10-step DDIM sampler (212\,ms per action chunk on a
+laptop GPU). We release code, configurations and per-episode results.
+\end{abstract}
+
+% ---------------------------------------------------------------- 1
+\section{Introduction}
+\label{sec:intro}
+Vision-language-action (VLA) models promise general-purpose robot policies: a vision-language model pretrained on
+web-scale data is extended to output actions and fine-tuned on robot
+demonstrations~\citep{brohan2023rt2,kim2024openvla,black2024pi0}. Most results are reported for large models on
+large GPUs and on multi-task benchmarks. Many practitioners, however, have a different problem: one task, a few
+hundred demonstrations and a single consumer GPU. Small VLAs such as SmolVLA~\citep{shukor2025smolvla}, with 450M
+parameters, are designed for exactly this setting. Do they pay off there, compared with a specialist policy trained
+from scratch?
+
+We study this question on PushT, the narrow, single-instruction task on which Diffusion
+Policy~\citep{chi2023diffusionpolicy} was introduced. This is the setting where a specialist should be strongest,
+which makes it a useful lower bound on the value of VLA pretraining. We compare SmolVLA with Diffusion Policy
+under controlled budgets: equal training steps, equal training cost and equal data, with three training seeds,
+shared evaluation start positions and paired significance tests.
+
+The answer depends on what is held equal and on how each method is configured. At equal steps SmolVLA learns much
+faster and needs fewer demonstrations. With its default fine-tuning recipe, which keeps the vision-language
+backbone frozen, it collapses without its training instruction and under pixel noise, and at equal training
+compute the specialist matches it. We trace both the moderate success and the fragility to the frozen vision
+encoder: adapting only this encoder yields the most accurate and most robust policy in our study, at least as good
+as the specialist at equal compute. In the other direction, Diffusion Policy's high inference cost turns out to be
+a property of its default sampler, not of the method. Defaults mislead in both directions. For readers from
+computer vision, the central finding is about transfer: a frozen vision encoder pretrained on natural images
+serves this domain of small synthetic renderings poorly, and adapting it fixes both accuracy and robustness.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item A controlled comparison of a small VLA and a specialist under equal steps, equal training cost and equal data,
+        with three seeds, shared evaluation starts and paired tests.
+  \item An attribution of SmolVLA's limits on this task to its frozen vision encoder, for success and
+        robustness.
+  \item Deployment pitfalls quantified: instruction fallback, chunk length, sampling steps and latency at
+        batch size~1.
+  \item A fully reproducible pipeline on LeRobot \citep{cadene2024lerobot}.
+\end{enumerate}
+
+% ---------------------------------------------------------------- 2
+\section{Background and related work}
+\label{sec:background}
+\paragraph{Imitation learning and action chunking.}
+In behaviour cloning a policy is trained by supervised learning to reproduce the actions of human
+demonstrations from the corresponding observations. Small errors compound at test time, because the policy
+drifts into states the demonstrations never visited~\citep{ross2011dagger}; offline losses therefore say little about closed-loop
+performance, and policies must be evaluated by rollouts. Predicting a chunk of future actions and executing
+several of them before replanning~\citep{zhao2023act} reduces the number of decisions per episode and makes the
+policy's behaviour temporally consistent.
+
+\paragraph{Diffusion Policy.}
+Demonstrations are often \emph{multimodal}: from the same observation, a demonstrator may go around an obstacle
+on the left or on the right. A policy trained with a mean-squared-error loss predicts the average of both modes,
+which is neither. Diffusion Policy~\citep{chi2023diffusionpolicy} instead models the distribution of action
+chunks with a denoising diffusion model~\citep{ho2020ddpm}: starting from Gaussian noise, a network conditioned
+on the observation removes noise step by step until a clean chunk remains, and the starting noise selects one of
+the modes. The original work uses a 1D temporal U-Net over the action sequence with FiLM conditioning on image
+features (\cref{fig:diffusion-policy}), and notes that deterministic samplers such as DDIM~\citep{song2021ddim} reduce the number of denoising
+steps at inference.
+
+\paragraph{Vision-language-action models.}
+VLAs build robot policies on top of vision-language models pretrained on web-scale data, so that visual and
+linguistic knowledge transfers to control and a single model can follow many instructions. RT-2 and
+OpenVLA~\citep{brohan2023rt2,kim2024openvla} express actions as tokens of the language model; $\pi_0$~\citep{black2024pi0}
+adds a separate action expert trained with flow matching~\citep{lipman2023flowmatching}, which learns a velocity
+field that transports noise to data along nearly straight paths and therefore needs few integration steps.
+SmolVLA~\citep{shukor2025smolvla} follows this design at a size that fits consumer hardware: a compact
+vision-language model (SmolVLM2, with a SigLIP vision encoder~\citep{zhai2023siglip}) whose language decoder is
+truncated to its first layers, and a small action expert that cross-attends to the decoder's features
+(\cref{fig:architecture}). It was
+pretrained on community datasets of real robot episodes and is meant to be fine-tuned on a target task, by
+default with the vision-language backbone frozen. Its authors also propose asynchronous inference, which
+decouples action prediction from execution.
+
+\paragraph{Instruction sensitivity.}
+Language models are known to be sensitive to the exact wording of their prompts, and fine-tuning on a single
+prompt template transfers poorly to others. For VLAs the instruction is an input like the image; a recent study
+shows that a trigger word planted in a few poisoned SmolVLA training episodes can take over the policy's
+behaviour~\citep{buhler2026imperio}.
+
+\paragraph{Evaluation practice.}
+Robot-learning results are noisy: success rates are measured on a finite number of episodes, and training runs
+with different seeds can differ substantially, as shown for deep reinforcement
+learning~\citep{henderson2018deeprl}. We therefore evaluate every policy on the same start positions, train three
+seeds per headline configuration, report confidence intervals~\citep{wilson1927} and correct for multiple
+comparisons~\citep{holm1979}.
+
+% ---------------------------------------------------------------- 3
+\section{Experimental setup}
+\label{sec:setup}
+\paragraph{Task and data.}
+PushT~\citep{chi2023diffusionpolicy} is a 2D simulated manipulation task: a circular agent must push a
+T-shaped block into a fixed target pose. The policy observes a $96\times96$ RGB top-down image and the agent's
+2D position, and outputs the agent's next target position, which a PD controller tracks; control runs at
+10\,Hz. An episode succeeds when the block covers more than 95\% of the target area (\cref{fig:pusht}) and ends after success or
+300 steps. We use the \texttt{lerobot/pusht} dataset: 206 human demonstrations with 25{,}650 frames. For the
+low-data experiments we draw random subsets of 21 (10\%) and 103 (50\%) demonstrations with a fixed seed; the
+50\% subset contains the 10\% subset, and both policies train on exactly the same episodes.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/pusht_observations.pdf}
+  \caption{A PushT observation as the policies receive it ($96\times96$, first evaluation start position). The agent
+  (blue dot) must push the grey T-shaped block onto the green target. Left: clean, as in training. Middle and right:
+  the test-time perturbations of \cref{sec:frozen}, never seen in training.}
+  \label{fig:pusht}
+\end{figure}
+
+\paragraph{Policies.}
+\emph{Diffusion Policy}~\citep{chi2023diffusionpolicy} (263M parameters) encodes the last two observations with
+a ResNet-18 (trained from scratch, group normalisation, spatial-softmax keypoints, random $84\times84$ crops during
+training) and conditions a 1D temporal U-Net on these features via FiLM~\citep{perez2018film}: the image
+features, the agent states and an embedding of the noise level form a condition vector, which a block-specific linear
+layer turns into a per-channel scale and shift of every U-Net block (\cref{fig:diffusion-policy}). The U-Net denoises a chunk of 16 future
+actions with DDPM~\citep{ho2020ddpm} (100 steps); 8 actions are executed before the next chunk is predicted.
+As an external reference we also evaluate the pretrained \texttt{lerobot/diffusion\_pusht} model, trained by the
+LeRobot authors for 200k steps at batch size 64.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/diffusion_policy.tex}}
+  \caption{Diffusion Policy as used in this study. A ResNet-18 encodes the last two images; together with the agent
+  states and an embedding of the noise level they form a condition vector $c$. The 1D temporal U-Net receives the noisy
+  action chunk as input and $c$ through FiLM: in every block, a block-specific linear layer maps $c$ to a per-channel
+  scale $\gamma$ and shift $\beta$, applied identically at every time step. The U-Net predicts the noise in the chunk;
+  the sampler (DDPM with 100 steps, or DDIM with 10) repeats this until a clean chunk of 16 actions remains.}
+  \label{fig:diffusion-policy}
+\end{figure}
+
+\emph{SmolVLA}~\citep{shukor2025smolvla} (450M parameters, \texttt{lerobot/smolvla\_base}) consists of a SigLIP
+vision encoder~\citep{zhai2023siglip}, a connector that compresses each image to 64 tokens, the first 16 layers of
+a SmolLM2 language decoder that processes image, instruction and state tokens jointly, and an action expert of
+about 100M parameters that generates a chunk of 50 actions by flow matching~\citep{lipman2023flowmatching} with 10
+integration steps (\cref{fig:architecture}). The PushT image is resized with padding to $512\times512$ and fed as
+the first camera; the 2D state and action are padded to 32 dimensions internally. Every demonstration carries the
+same instruction, ``Push the T-shaped block onto the T-shaped target.'' In SmolVLA's default recipe only the
+action expert is trained (about 100M trainable parameters); we additionally train variants with the language
+model unfrozen (306M), the vision encoder unfrozen (186M) and everything unfrozen (393M). Unless stated otherwise,
+SmolVLA executes 8 actions per chunk, like Diffusion Policy.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/architecture.tex}}
+  \caption{SmolVLA as used in this study. The image, the instruction and the agent state become tokens that the
+  truncated language model processes jointly; the action expert generates a chunk of 50 actions from noise by flow
+  matching, cross-attending to the language model's features. The default fine-tuning recipe trains only the action
+  expert; our variants additionally unfreeze the vision encoder, the language model, or both.}
+  \label{fig:architecture}
+\end{figure}
+
+\paragraph{Training.}
+All runs use batch size 32 and the LeRobot defaults for each policy: Adam with learning rate $10^{-4}$ and a
+cosine schedule with 500 warm-up steps for Diffusion Policy; AdamW with learning rate $10^{-4}$, 1000 warm-up steps
+and cosine decay to $2.5\times10^{-6}$ for SmolVLA. The standard budget is 20k steps. For the equal-cost
+comparisons we train Diffusion Policy for 80k and 140k steps and frozen SmolVLA for 40k steps. The learning rate
+always decays over the planned run length, so we compare whole runs, never checkpoints taken from schedules of
+different length.
+
+\paragraph{Evaluation.}
+Policies are evaluated by rollouts in the simulator, not by loss on held-out demonstrations. Each evaluation runs
+100 episodes from fixed environment seeds 1000--1099, the same start positions for every policy and checkpoint. We
+report the success rate with a 95\% Wilson interval~\citep{wilson1927} and the average maximum coverage, which
+also measures progress in failed episodes. Checkpoints are evaluated at fixed steps chosen before training; we
+never select checkpoints on the evaluation seeds. For robustness we perturb every rendered observation at test
+time, either darkening it (brightness $\times0.6$) or adding Gaussian pixel noise ($\sigma=25$ on a 0--255 scale);
+neither appears in training.
+
+\paragraph{Statistics.}
+Every headline configuration is trained with three seeds (1000, 2000, 3000), and the two configurations of the
+main equal-cost comparison with a fourth (4000); results are reported as mean $\pm$ standard deviation over seeds. For nine comparisons fixed before testing, we compute the difference in success rate with
+a hierarchical paired bootstrap (10{,}000 replicates) that resamples training seeds and, jointly for both
+configurations, the 100 start positions; single models on the same starts are compared with an exact McNemar
+test. $p$-values are corrected with the Holm procedure~\citep{holm1979}.
+
+\paragraph{Hardware and software.}
+Main runs and all latency measurements use a laptop with an NVIDIA RTX~4060 Laptop GPU (8\,GB), under WSL2.
+Additional seeds and the unfrozen SmolVLA variants, which do not fit into 8\,GB, were trained on an NVIDIA GPU
+with 48\,GB of memory; vision-encoder fine-tuning alone needs about 15\,GB, so any GPU with at least
+16\,GB suffices for it. Software: LeRobot~0.7.0~\citep{cadene2024lerobot}, PyTorch~2.15, Python~3.12.
+
+% ---------------------------------------------------------------- 4
+\section{Results}
+\label{sec:results}
+
+\subsection{Equal steps and data scaling}
+\label{sec:equal-steps}
+\Cref{tab:equal-steps} compares both policies at the same budget of 20k steps and batch size 32, with all,
+half and a tenth of the demonstrations. With all 206 demonstrations SmolVLA reaches $42\%\pm3$ against
+$10\%\pm4$ for Diffusion Policy trained from scratch, a difference of $+32$ points (95\% interval $[+23,+42]$,
+Holm-corrected $p<0.001$). With 103 demonstrations the gap remains clear ($33\%\pm10$ vs.\ $12\%\pm3$;
+$+21$ points $[+8,+34]$, $p=0.011$). SmolVLA also learns much faster: after 10k steps it already succeeds in
+26--31\% of the episodes, while Diffusion Policy is still close to 0\%. With 21 demonstrations neither policy
+works (2--4\%).
+
+Two observations explain the shape of these curves. First, Diffusion Policy is limited by training, not by
+data, at this budget: its success is the same with 103 and 206 demonstrations, its coverage keeps rising
+steeply, and the pretrained reference reaches 63\% after 200k steps at batch size 64. It must learn to
+\emph{see} the block and its pose from scratch before it can learn to push, whereas SmolVLA's pretrained
+encoder provides features that are usable from the first step, although, as \cref{sec:frozen} shows, far from
+ideal for this domain. Second, with 21 demonstrations both policies memorise
+the training trajectories: their training losses fall to 0.011 (Diffusion Policy) and 0.012 (SmolVLA),
+far below SmolVLA's 0.060 on all demonstrations, without generalising to new start positions.
+
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{Success rate (\%) at equal training steps (batch 32), mean $\pm$ standard deviation over three
+  training seeds (one seed for 21 demonstrations). 100 evaluation episodes per run.}
+  \label{tab:equal-steps}
+  \begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{2}{c}{Diffusion Policy (from scratch)} & \multicolumn{2}{c}{SmolVLA (default recipe)} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    Demonstrations & 10k steps & 20k steps & 10k steps & 20k steps \\
+    \midrule
+    21 (10\%)  & 4         & 4              & 0              & 2 \\
+    103 (50\%) & $0\pm1$   & $12\pm3$       & $26\pm5$       & $33\pm10$ \\
+    206 (100\%)& $1\pm2$   & $10\pm4$       & $31\pm2$       & $\mathbf{42\pm3}$ \\
+    \midrule
+    \multicolumn{5}{l}{\small Reference: pretrained \texttt{lerobot/diffusion\_pusht} (200k steps, batch 64): 63\%} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.55\linewidth]{data_scaling.pdf}
+  \caption{Success rate vs.\ number of demonstrations at the same budget (20k steps, batch 32). Lines: mean
+  over training seeds; dots: single seeds. 100 evaluation episodes per point.}
+  \label{fig:data-scaling}
+\end{figure}
+
+\subsection{What limits SmolVLA: the frozen vision encoder}
+\label{sec:frozen}
+SmolVLA's default recipe trains only the action expert and keeps the vision-language backbone frozen. On
+PushT this recipe is also fragile (\cref{tab:frozen}): under Gaussian pixel noise its success collapses to
+$1\%\pm1$, while Diffusion Policy is barely affected ($49\%\pm6$ for the 80k-step runs, 60\% for the
+pretrained model; difference $+48$ points $[+38,+58]$, $p<0.001$). Darker images hurt all models alike
+(10--13\%).
+
+To find the cause we unfreeze parts of SmolVLA, with everything else unchanged. Unfreezing the language model
+while keeping the vision encoder frozen changes nothing (38\% clean, 0\% under noise). Unfreezing the vision
+encoder changes everything: with only the vision encoder and the action expert trainable, SmolVLA reaches
+$69\%\pm4$ clean, $54\%\pm4$ dark and $61\%\pm9$ noisy over three seeds; with everything unfrozen, $65\%\pm6$,
+$54\%\pm4$ and $57\%\pm4$, $+22$ points over the default recipe ($[+10,+34]$, $p=0.006$). Unfreezing the
+language model in addition brings no further gain: the vision-only variant is within noise of the fully unfrozen
+one ($+5$ points $[-6,+16]$ clean, $p=0.40$; equal under the perturbations), with 207M fewer trainable parameters and
+a cheaper step. A plausible reason is that PushT's single, fixed instruction gives the language model nothing to
+adapt to, while its additional free parameters must be fitted on only 206 demonstrations. The two adapted variants
+give the best results in the study, both clean and perturbed. The pretrained vision encoder, trained on natural images, does not transfer to
+PushT's small synthetic images until it is adapted; once adapted, it is also robust to perturbations it never
+saw. The adapted encoder also helps with less data: with 103 demonstrations the vision-only variant reaches 49\%
+(one seed), against $33\%\pm10$ for frozen SmolVLA and $12\%\pm3$ for Diffusion Policy; with 21 demonstrations it
+still fails (2\%). The price is memory and compute: vision-encoder fine-tuning needs 14.8\,GiB of GPU memory at
+batch size 32 (it does not fit the 8\,GB laptop GPU), and each step costs about $1.7\times$ a step of the default
+recipe (\cref{sec:equal-time}).
+
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{Which part of SmolVLA to train, and robustness to test-time perturbations never seen in training.
+  Success rate (\%) after 20k steps (Diffusion Policy: 80k steps, and the pretrained reference), all 206
+  demonstrations, mean $\pm$ standard deviation over training seeds (number of seeds in brackets; a fourth
+  vision-only seed, evaluated clean only, is included in \cref{tab:equal-cost}).}
+  \label{tab:frozen}
+  \begin{tabular}{lrccc}
+    \toprule
+    Policy & Trainable & Clean & Dark ($\times0.6$) & Noise ($\sigma=25$) \\
+    \midrule
+    SmolVLA, action expert only (default) (3) & 100M & $42\pm3$ & $12\pm6$ & $1\pm1$ \\
+    SmolVLA, + language model (1)             & 306M & 38 & 21 & 0 \\
+    SmolVLA, + vision encoder (3)             & 186M & $\mathbf{69\pm4}$ & $\mathbf{54\pm4}$ & $\mathbf{61\pm9}$ \\
+    SmolVLA, everything unfrozen (3)          & 393M & $65\pm6$ & $\mathbf{54\pm4}$ & $57\pm4$ \\
+    \midrule
+    Diffusion Policy, from scratch, 80k steps (3) & 263M & $57\pm10$ & $10\pm7$ & $49\pm6$ \\
+    Diffusion Policy, pretrained (1)              & 263M & 63 & 13 & 60 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Equal training cost}
+\label{sec:equal-time}
+Training steps are not a fair currency: a SmolVLA step is more expensive than a Diffusion Policy step, and the
+unfrozen variants more so. Measured alone on the same 48\,GB GPU at batch size 32, one step takes 0.072\,s for
+Diffusion Policy, 0.277\,s for frozen SmolVLA ($3.8\times$), 0.481\,s with the vision encoder unfrozen ($6.7\times$)
+and 0.509\,s with everything unfrozen ($7.1\times$). On the laptop GPU the frozen ratio is the same ($3.8\times$;
+0.21 vs.\ 0.80\,s), so we express training cost in Diffusion-Policy-step equivalents, which transfer across hardware
+better than hours. To cover equal budgets we train Diffusion Policy for 140k steps and frozen SmolVLA for 40k steps,
+each with its learning-rate schedule over the full run.
+
+\Cref{fig:equal-cost} and \cref{tab:equal-cost} compare the four policies at about 70k and 140k step equivalents
+(about 1.4 and 2.8 hours on the 48\,GB GPU). At both budgets the two SmolVLA variants with an adapted vision encoder
+are ahead. Diffusion Policy and frozen SmolVLA are level at 70k equivalents ($39\%\pm2$ vs.\ $41\%\pm4$), and
+Diffusion Policy is ahead at 140k: there the vision-only variant reaches $68\%\pm5$ and Diffusion Policy $60\%\pm7$
+(four seeds each), frozen SmolVLA $45\%\pm6$ (three seeds). Neither gap at 140k is significant (vision-only vs.\
+Diffusion Policy $+8$ points $[-3,+19]$, Holm-corrected $p=0.32$; Diffusion Policy vs.\ frozen SmolVLA $+15$
+$[+2,+27]$, $p=0.12$); a fourth seed narrowed the first gap rather than widening it, so we claim only that each
+is at least as good as the next. The frozen default recipe plateaus early (41\%, 54\% and 45\% at 20k, 30k and
+40k steps), whereas Diffusion Policy keeps improving. At 70k equivalents, Diffusion Policy is evaluated in the
+middle of its 140k-step schedule; a run planned for that budget does better (47\% at 60k and 57\% at 80k steps
+with an 80k-step schedule), which is in line with the laptop comparison at equal wall-clock time, where Diffusion
+Policy after 80k steps matches frozen SmolVLA after 20k ($57\%\pm10$ vs.\ $42\%\pm3$; $+15$ points $[+1,+29]$, not
+significant after correction).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\linewidth]{equal_cost.pdf}
+  \caption{Success rate vs.\ training cost in Diffusion-Policy-step equivalents (per-step costs measured alone on
+  the same GPU, batch 32), all 206 demonstrations. Lines: mean over training seeds (three or four); dots: single seeds. Each
+  curve shows the evaluated checkpoints of one run whose learning rate decays over its full length.}
+  \label{fig:equal-cost}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{Success rate (\%) at equal training cost, all 206 demonstrations, mean $\pm$ standard deviation over training
+  seeds (four for Diffusion Policy and the vision-only variant, three otherwise). In brackets: training steps (cost in
+  thousands of Diffusion-Policy-step equivalents).}
+  \label{tab:equal-cost}
+  \begin{tabular}{lcc}
+    \toprule
+    Policy & $\approx$70k step equivalents & $\approx$140k step equivalents \\
+    \midrule
+    Diffusion Policy, from scratch          & $39\pm2$ \;(70k; 70) & $60\pm7$ \;(140k; 140) \\
+    SmolVLA, frozen (default recipe)        & $41\pm4$ \;(20k; 77) & $45\pm6$ \;(40k; 154) \\
+    SmolVLA, vision encoder unfrozen        & $55\pm3$ \;(10k; 67) & $\mathbf{68\pm5}$ \;(20k; 134) \\
+    SmolVLA, everything unfrozen            & $\mathbf{57\pm6}$ \;(10k; 71) & $65\pm6$ \;(20k; 141) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Instructions}
+\label{sec:instructions}
+Every PushT demonstration carries the same instruction, so the text contains no information about the task.
+It is nevertheless load-bearing (\cref{tab:instructions}). With the training sentence the default SmolVLA
+reaches 43\%; with an empty instruction 0\%, and with the environment identifier ``PushT-v0'' 1\%, although
+image and state are identical. Paraphrases mostly work but cost about ten points (33\% on average over four
+held-out sentences). The reason is architectural: inside the language model the image tokens attend to the
+text tokens, so a different instruction changes the visual features the action expert relies on. This is a
+deployment pitfall, not a curiosity: in our first evaluations LeRobot's vector environment silently passed the
+environment identifier as instruction, because the PushT environment defines none, and SmolVLA scored close to
+0\% until we traced the cause.
+
+The standard remedy from language modelling is to vary the prompt during training. We fine-tune SmolVLA
+again with the same data and budget, but each training sample receives one of ten paraphrases, or an empty
+instruction with probability 0.1 (analogous to condition dropout in classifier-free guidance). Images, states
+and actions are unchanged. This removes the collapse (empty instruction 35\%, ``PushT-v0'' 32\%) at no
+significant cost on the original sentence (42\%, two seeds). On the four held-out paraphrases, which were never
+used in training, the gain ($+7$ points $[+1,+13]$, McNemar $p=0.03$) is not significant after Holm correction.
+On a single task the model most likely learns to rely \emph{less} on the text rather than to understand it
+better; in a multi-task setting, instruction augmentation would have to coexist with actually using the
+instruction. The same sensitivity can be exploited deliberately: \citet{buhler2026imperio} plant a trigger word
+in a few poisoned SmolVLA episodes and drive success to 0\%.
+
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{SmolVLA with different instructions at test time (all demonstrations, 20k steps, same 100 start
+  positions). Success rate (\%); varied-instruction training: mean of two seeds.}
+  \label{tab:instructions}
+  \begin{tabular}{lcc}
+    \toprule
+    Instruction at test time & Trained on one sentence & Trained with varied instructions \\
+    \midrule
+    Training sentence                          & 43 & 42 \\
+    Held-out paraphrases (mean of 4)           & 33 & 40 \\
+    ``PushT-v0'' (environment identifier)      & 1  & 32 \\
+    Empty                                      & 0  & 35 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Inference settings and latency}
+\label{sec:inference}
+Several settings that require no retraining change the results as much as the training choices above
+(\cref{tab:inference}). Executing SmolVLA's whole 50-action chunk before replanning, its configured default,
+drops success from 43\% (8 executed actions) to 10\%: open-loop execution for five seconds is too long on this
+contact-rich task. Halving the flow-matching steps from 10 to 5 costs nothing (43\%), while 2 steps cost 15
+points: the learned flow is close to straight, but not straight enough for two Euler steps. For Diffusion
+Policy, replacing the 100-step DDPM sampler by DDIM~\citep{song2021ddim} with 10 steps leaves success unchanged
+within noise (61\% vs.\ 63\%; McNemar $p=0.87$, although the interval $[-14,+10]$ does not exclude a moderate
+loss).
+
+These settings decide the inference cost. We time one action chunk at batch size~1 on the laptop GPU and on the
+CPU limited to four threads, as a proxy for an edge computer (\cref{tab:inference}). A chunk must take less than
+800\,ms to keep up with 8 executed actions at 10\,Hz. With its default sampler Diffusion Policy needs 2.0\,s on
+the GPU and misses this budget, while SmolVLA needs 0.7\,s. Once the step counts of both are tuned, the picture
+changes: with DDIM and 10 steps Diffusion Policy needs 212\,ms on the GPU, and SmolVLA with 5 flow steps 263\,ms,
+both at unchanged success. On the CPU, however, only Diffusion Policy with DDIM meets the budget (530\,ms, against
+5.4\,s for SmolVLA), because SmolVLA's single pass through the vision-language model dominates its cost there.
+SmolVLA's apparent speed advantage in the default configuration was therefore an artefact of Diffusion Policy's
+default sampler.
+
+FLOPs do not predict these timings. A profile of one chunk on the GPU shows that SmolVLA launches about 14{,}000
+small kernels and keeps the GPU busy for only 13\% of the wall time: at batch size~1 it is limited by kernel
+launch and Python overhead. Diffusion Policy keeps the GPU busy, but 54\% of its GPU time goes to cuDNN
+memory-layout conversions rather than convolutions; enabling \texttt{cudnn.benchmark} does not remove them.
+Both policies would benefit from compilation or export (\texttt{torch.compile}, TensorRT), and SmolVLA from
+asynchronous inference~\citep{shukor2025smolvla}, which overlaps the computation of the next chunk with the
+execution of the current one. bf16 helps little for either policy.
+
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{Inference settings (no retraining) and latency per action chunk at batch size~1. Success rate (\%)
+  on 100 episodes (seed-1000 models; Diffusion Policy: pretrained model). Latency: median on a laptop
+  RTX~4060 GPU (fp32) and on a CPU limited to 4 threads. A chunk must take $<800$\,ms (8 actions at 10\,Hz).}
+  \label{tab:inference}
+  \begin{tabular}{llcrrr}
+    \toprule
+    Policy & Setting & Success & GFLOPs & GPU (ms) & CPU (ms) \\
+    \midrule
+    \multirow{4}{*}{SmolVLA} & 10 flow steps, 8 executed actions & 43 & 358 & 685 & 6236 \\
+                             & 10 flow steps, 50 executed actions$^{*}$ & 10 & 358 & 685 & 6236 \\
+                             & 5 flow steps                       & 43 & 305 & 263 & 5416 \\
+                             & 2 flow steps                       & 28 & 273 & 213 & 4757 \\
+    \midrule
+    \multirow{5}{*}{Diffusion Policy} & DDPM, 100 steps (default) & 63 & 235 & 2017 & 4565 \\
+                                      & DDPM, 50 steps  & 62 & 118 & 1030 & 2524 \\
+                                      & DDIM, 50 steps  & 68 & 118 & 1023 & 2531 \\
+                                      & DDIM, 20 steps  & 60 & 48 & 413 & 969 \\
+                                      & DDIM, 10 steps  & 61 & 25 & \textbf{212} & \textbf{530} \\
+    \bottomrule
+    \multicolumn{6}{l}{\footnotesize $^{*}$Same chunk cost; with 50 instead of 8 executed actions the cost per action is
+    $6\times$ lower (14\,ms on the GPU).}
+  \end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------- 5
+\section{Discussion and limitations}
+\label{sec:discussion}
+\paragraph{Which policy for which constraint.}
+On a single narrow task our results suggest a simple rule. With few demonstrations or a small training budget,
+the pretrained VLA is the better choice: it learns from the first steps and works with half the data. With its
+default frozen recipe, however, it plateaus early, and given enough data and training compute a specialist trained
+from scratch catches up; the specialist is also the only policy that runs in real time on a CPU once its sampler is tuned and has no instruction that
+can silently break it. If a VLA is used, its vision encoder should be adapted to the target images: this costs
+more memory and compute per step, but at equal total compute it is at least as good as the specialist, and the
+adapted variants are the only policies that are robust to both perturbations we tested. In every case, the comparison is only fair once the
+inference settings of both methods are tuned: a default setting decided the latency ranking in our first
+measurement.
+
+\paragraph{Why the frozen encoder fails here.}
+PushT's observations are $96\times96$ synthetic renderings, upscaled to $512\times512$ for SmolVLA's encoder. They
+are far from the natural images the encoder was pretrained on, so frozen features describe the scene poorly,
+and pixel noise, magnified by the upscaling, moves them further. Adapting the encoder fixes both. Whether the
+frozen encoder transfers better to realistic camera images is an open question that a second task with
+realistic rendering can answer.
+
+\paragraph{Limitations.}
+We study one simulated 2D task with a single fixed instruction, so the comparison concerns pretraining on a narrow
+task, not the language-conditioned multi-task generalisation VLAs are built for. Both policies use LeRobot's
+default hyperparameters without tuning, including the learning rate for the unfrozen SmolVLA variants. Latencies refer to
+one laptop; step-cost ratios were measured on one GPU (the frozen-SmolVLA ratio matched the laptop's, but other
+hardware may differ). The equal-cost differences are not significant with
+three seeds, the partial-unfreezing variants with less data have a single seed, the low-data subsets are single draws, and each perturbation has a single strength. All
+experiments are in simulation; we do not evaluate on a real robot.
+
+% ---------------------------------------------------------------- 6
+\section{Conclusion}
+\label{sec:conclusion}
+We asked when a small pretrained VLA pays off on a single narrow task with a consumer GPU. At equal training steps
+and with limited data it clearly does. With its default frozen recipe, however, it plateaus, and at equal training
+compute a specialist trained from scratch matches it. Adapting only the vision encoder turns SmolVLA into the most
+accurate and most robust policy in our study, at least as good as the specialist at equal compute. Conversely, the
+specialist's apparent inference cost disappears with a standard sampler. Defaults mislead in both directions; a
+fair comparison has to tune how each method is fine-tuned and run, and has to state what is held equal.
+
+\paragraph{Acknowledgements.}
+AI assistants were used for implementation support, experiment management and editing. The author directed the
+study, made the design decisions, verified all results and takes full responsibility for the content.
+
+\paragraph{Reproducibility.}
+Code, configurations and per-episode results are available at\\\url{https://github.com/nellopai/pusht-vla}.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
