@@ -8,7 +8,8 @@ Every evaluation uses the same 100 start positions (environment seeds 1000-1099)
     the pairing), then takes the difference in mean success. 95% interval = 2.5/97.5 percentiles; the
     two-sided p-value is 2x the fraction of replicates on the other side of 0.
   - Single models on the same starts: exact McNemar test (binomial test on the discordant episodes).
-  - Holm correction over the planned comparisons (fixed list below, decided before looking at the tests).
+  - Holm correction over the planned comparisons (fixed list below, decided before looking at the tests;
+    8-9 were added with the equal-cost runs, before their results).
 """
 
 import csv
@@ -76,6 +77,12 @@ COMPARISONS = [  # name, A runs, B runs (A - B)
      [f"smolvla_promptaug_s1000_020000_a8_task-{t}_n100" for t in HELD],
      [f"smolvla_full_s1000_020000_a8_task-{t}_n100" for t in HELD]),
     ("7 sampler: DP DDIM 10 vs DDPM 100 (pretrained)", ["dp_pretrained_ddim10_n100"], ["dp_pretrained_n100"]),
+    # Equal training cost (DP-step equivalents, per-step costs measured alone on the same GPU): planned with the
+    # equal-time runs, before their results. ~140k: DP 140k steps, frozen SmolVLA 40k (x3.8), vision-only 20k (x6.7).
+    ("8 equal cost ~140k: vision-only SmolVLA 20k vs DP 140k",
+     seeds("smolvla_visionft", SM), seeds("dp_full140k", "140000_n100")),
+    ("9 equal cost ~140k: DP 140k vs frozen SmolVLA 40k",
+     seeds("dp_full140k", "140000_n100"), seeds("smolvla_full40k", "040000_a8_n100")),
 ]
 
 

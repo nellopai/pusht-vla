@@ -15,9 +15,9 @@ EVAL_DIR = Path("outputs/eval")
 OUT = Path("results")
 (OUT / "runs").mkdir(parents=True, exist_ok=True)
 
-DEMOS = {"full": 206, "full80k": 206, "pretrained": 206, "promptaug": 206, "subsetA": 21, "subsetB": 21, "subsetH": 103, "fullft": 206, "vlmft": 206, "visionft": 206}
+DEMOS = {"full": 206, "full80k": 206, "full140k": 206, "full40k": 206, "pretrained": 206, "promptaug": 206, "subsetA": 21, "subsetB": 21, "subsetH": 103, "fullft": 206, "vlmft": 206, "visionft": 206, "visionftH": 103, "visionftA": 21}
 NAME = re.compile(
-    r"^(?P<policy>dp|smolvla)_(?P<data>pretrained|full80k|fullft|vlmft|visionft|full|promptaug|subset[ABH])"
+    r"^(?P<policy>dp|smolvla)_(?P<data>pretrained|full80k|full140k|full40k|fullft|vlmft|visionftH|visionftA|visionft|full|promptaug|subset[ABH])"
     r"(?:_s(?P<seed>\d+))?(?:_(?P<step>\d{6}))?(?:_a(?P<actions>\d+))?"
     r"(?:_task-(?P<task>\w+))?(?:_flow(?P<flow>\d+))?(?:_(?P<sampler>ddpm|ddim)(?P<nsteps>\d+))?(?:_perturb-(?P<perturb>\w+))?_n\d+$"
 )
@@ -36,10 +36,11 @@ def parse(name):
         else "instruction augmentation" if g["data"] == "promptaug"
         else "full fine-tuning (vision encoder and VLM unfrozen)" if g["data"] == "fullft"
         else "VLM unfrozen, vision encoder frozen" if g["data"] == "vlmft"
-        else "vision encoder unfrozen, rest of VLM frozen" if g["data"] == "visionft" else "standard",
+        else "vision encoder unfrozen, rest of VLM frozen" if g["data"].startswith("visionft") else "standard",
         "demos": DEMOS[g["data"]],
-        "subset": g["data"] if g["data"].startswith("subset") else "all",
-        "planned_steps": 200000 if pretrained else 80000 if g["data"] == "full80k" else 20000,
+        "subset": g["data"] if g["data"].startswith("subset") else
+        {"visionftH": "subsetH", "visionftA": "subsetA"}.get(g["data"], "all"),
+        "planned_steps": 200000 if pretrained else {"full80k": 80000, "full140k": 140000, "full40k": 40000}.get(g["data"], 20000),
         "checkpoint_step": 200000 if pretrained else int(g["step"]),
         "seed": int(g["seed"]) if g["seed"] else "",
         "actions_per_chunk": int(g["actions"]) if g["actions"] else 8,

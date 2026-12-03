@@ -98,7 +98,7 @@ nothing like it was seen in training. Same 100 start positions as all other eval
 |---|---|---|---|
 | SmolVLA, default (action expert only), seeds 1000 / 2000 / 3000 | 43 / 39 / 45% | 11 / 7 / 19% | 2 / 1 / 0% |
 | SmolVLA, VLM unfrozen, vision encoder frozen (seed 1000) | 38% (0.75) | 21% (0.53) | 0% (0.23) |
-| SmolVLA, vision encoder unfrozen only (seed 1000) | **70%** (0.95) | 49% (0.88) | **63%** (0.90) |
+| SmolVLA, vision encoder unfrozen only, seeds 1000 / 2000 / 3000 | **70 / 73 / 65%** | 49 / 55 / 57% | 63 / 69 / 52% |
 | SmolVLA, vision encoder and VLM unfrozen, seeds 1000 / 2000 / 3000 | **69 / 67 / 58%** | 54 / 57 / 50% | 54 / 61 / 55% |
 | Diffusion Policy, 80k steps, seeds 1000 / 2000 / 3000 | 52 / 51 / 68% | 14 / 14 / 2% | 54 / 43 / 51% |
 | Diffusion Policy, pretrained | 63% (0.93) | 13% (0.80) | 60% (0.96) |
@@ -110,8 +110,8 @@ Success rate, average maximum coverage in brackets; 100 episodes each, all demos
 - **The frozen vision encoder is the cause.** Unfreezing everything (393M trainable parameters instead of
   ~100M) gives the best results in the study: 65% ± 6 clean, 54% dark, 57% noisy (3 seeds; +22 points
   [+10, +34] over the default, significant after correction). Unfreezing only the vision encoder (186M
-  trainable, 14.8 GiB peak GPU memory at batch 32, `scripts/train_smolvla_visionft.py`) gives the same
-  (70%, 49%, 63%). Unfreezing only the
+  trainable, 14.8 GiB peak GPU memory at batch 32, `scripts/train_smolvla_visionft.py`) gives the same or
+  better: 69% ± 4 clean, 54% ± 4 dark, 61% ± 9 noisy (3 seeds). Unfreezing only the
   language/fusion layers (306M trainable, vision encoder frozen) changes nothing (38%, 21%, 0%). So the
   87M-parameter vision encoder, pretrained on natural images, doesn't transfer to PushT's 96×96 synthetic
   images until it is adapted; once adapted, it is also robust.
@@ -119,3 +119,23 @@ Success rate, average maximum coverage in brackets; 100 episodes each, all demos
   than the 8 GB laptop GPU (AdamW keeps two extra copies of every trainable weight).
 - Caveats: one seed for the partial-unfreezing variants; one strength per perturbation. Vision-only
   fine-tuning at batch 32 does not fit the 8 GB laptop GPU (spills into system memory, ~100× slower).
+
+## Equal training cost (48 GB GPU, 3 seeds each)
+
+Per-step cost measured alone on the same GPU, batch 32: Diffusion Policy 0.072 s, SmolVLA frozen 0.277 s (3.8×),
+vision encoder unfrozen 0.481 s (6.7×), everything unfrozen 0.509 s (7.1×); memory 4.9 / 5.4 / 14.8 / 16.4 GB.
+The frozen ratio matches the laptop (0.21 vs. 0.80 s = 3.8×), so costs are given in Diffusion-Policy-step
+equivalents.
+
+| Policy | ≈70k equivalents | ≈140k equivalents |
+|---|---|---|
+| Diffusion Policy (140k-step schedule) | 39% ± 2 (70k) | 59% ± 8 (140k) |
+| SmolVLA frozen (40k-step schedule; 20k-step run for 70k) | 41% ± 4 (20k) | 45% ± 6 (40k) |
+| SmolVLA vision encoder unfrozen | **54% ± 2** (10k) | **69% ± 4** (20k) |
+| SmolVLA everything unfrozen | 57% ± 6 (10k) | 65% ± 6 (20k) |
+
+- Same ordering at both budgets: adapted SmolVLA ≥ Diffusion Policy ≥ frozen SmolVLA. The gaps at ~140k are not
+  significant with 3 seeds (vision-only vs. DP +10 [−2, +22]; DP vs. frozen +14 [0, +28]; Holm p = 0.22, 0.14).
+- Frozen SmolVLA plateaus (41% / 54% / 45% at 20k / 30k / 40k steps); Diffusion Policy keeps improving.
+- Vision-only SmolVLA with less data: 103 demos 49% (34% at 10k), 21 demos 2% (1 seed each).
+- Two of the frozen 40k runs crashed at start (out of memory, too many jobs on one GPU) and were restarted.

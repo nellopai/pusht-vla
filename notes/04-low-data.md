@@ -131,5 +131,7 @@ near 0% at 5k as well, but a faster climb than on 103 demos.
   replace them, and denoising losses see a new noise level per sample anyway.
 - Check the training loss against the full-data run: much lower loss on less data = memorisation.
 - Never find a process to wait for by searching its name (the search matches itself); write the PID in.
+- Before adding jobs to a shared GPU, add up the peak memory of everything that will run at the same time:
+  three SmolVLA runs crashed at start (out of memory) next to two vision-encoder fine-tuning runs (~15.5 GB each).
 - Keep a long-running Windows laptop on AC and disable sleep on battery too: the SmolVLA run stopped twice
   (78 min and ~9.5 h) because Windows slept; the log shows it as a gap in elapsed time, not an error.

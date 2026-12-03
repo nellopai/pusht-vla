@@ -1,4 +1,13 @@
 run,policy,training,demos,subset,planned_steps,checkpoint_step,seed,actions_per_chunk,flow_steps,dp_sampler,test_instruction,perturbation,n_episodes,success_pct,ci95_low,ci95_high,avg_max_coverage,instruction
+dp_full140k_s1000_070000_n100,Diffusion Policy,standard,206,all,140000,70000,1000,8,,DDPM 100,n/a,none,100,37.0,28.2,46.8,0.905,n/a (no language input)
+dp_full140k_s1000_105000_n100,Diffusion Policy,standard,206,all,140000,105000,1000,8,,DDPM 100,n/a,none,100,45.0,35.6,54.8,0.9,n/a (no language input)
+dp_full140k_s1000_140000_n100,Diffusion Policy,standard,206,all,140000,140000,1000,8,,DDPM 100,n/a,none,100,56.0,46.2,65.3,0.918,n/a (no language input)
+dp_full140k_s2000_070000_n100,Diffusion Policy,standard,206,all,140000,70000,2000,8,,DDPM 100,n/a,none,100,41.0,31.9,50.8,0.928,n/a (no language input)
+dp_full140k_s2000_105000_n100,Diffusion Policy,standard,206,all,140000,105000,2000,8,,DDPM 100,n/a,none,100,50.0,40.4,59.6,0.939,n/a (no language input)
+dp_full140k_s2000_140000_n100,Diffusion Policy,standard,206,all,140000,140000,2000,8,,DDPM 100,n/a,none,100,68.0,58.3,76.3,0.967,n/a (no language input)
+dp_full140k_s3000_070000_n100,Diffusion Policy,standard,206,all,140000,70000,3000,8,,DDPM 100,n/a,none,100,38.0,29.1,47.8,0.894,n/a (no language input)
+dp_full140k_s3000_105000_n100,Diffusion Policy,standard,206,all,140000,105000,3000,8,,DDPM 100,n/a,none,100,41.0,31.9,50.8,0.936,n/a (no language input)
+dp_full140k_s3000_140000_n100,Diffusion Policy,standard,206,all,140000,140000,3000,8,,DDPM 100,n/a,none,100,53.0,43.3,62.5,0.959,n/a (no language input)
 dp_full80k_s1000_010000_n100,Diffusion Policy,standard,206,all,80000,10000,1000,8,,DDPM 100,n/a,none,100,0.0,0.0,3.7,0.445,n/a (no language input)
 dp_full80k_s1000_020000_n100,Diffusion Policy,standard,206,all,80000,20000,1000,8,,DDPM 100,n/a,none,100,4.0,1.6,9.8,0.647,n/a (no language input)
 dp_full80k_s1000_040000_n100,Diffusion Policy,standard,206,all,80000,40000,1000,8,,DDPM 100,n/a,none,100,19.0,12.5,27.8,0.774,n/a (no language input)
@@ -41,6 +50,15 @@ dp_subsetH_s2000_010000_n100,Diffusion Policy,standard,103,subsetH,20000,10000,2
 dp_subsetH_s2000_020000_n100,Diffusion Policy,standard,103,subsetH,20000,20000,2000,8,,DDPM 100,n/a,none,100,14.0,8.5,22.1,0.766,n/a (no language input)
 dp_subsetH_s3000_010000_n100,Diffusion Policy,standard,103,subsetH,20000,10000,3000,8,,DDPM 100,n/a,none,100,0.0,0.0,3.7,0.465,n/a (no language input)
 dp_subsetH_s3000_020000_n100,Diffusion Policy,standard,103,subsetH,20000,20000,3000,8,,DDPM 100,n/a,none,100,9.0,4.8,16.2,0.714,n/a (no language input)
+smolvla_full40k_s1000_020000_a8_n100,SmolVLA,standard,206,all,40000,20000,1000,8,10,,training sentence,none,100,37.0,28.2,46.8,0.909,Push the T-shaped block onto the T-shaped target.
+smolvla_full40k_s1000_030000_a8_n100,SmolVLA,standard,206,all,40000,30000,1000,8,10,,training sentence,none,100,46.0,36.6,55.7,0.871,Push the T-shaped block onto the T-shaped target.
+smolvla_full40k_s1000_040000_a8_n100,SmolVLA,standard,206,all,40000,40000,1000,8,10,,training sentence,none,100,42.0,32.8,51.8,0.87,Push the T-shaped block onto the T-shaped target.
+smolvla_full40k_s2000_020000_a8_n100,SmolVLA,standard,206,all,40000,20000,2000,8,10,,training sentence,none,100,45.0,35.6,54.8,0.895,Push the T-shaped block onto the T-shaped target.
+smolvla_full40k_s2000_030000_a8_n100,SmolVLA,standard,206,all,40000,30000,2000,8,10,,training sentence,none,100,61.0,51.2,70.0,0.91,Push the T-shaped block onto the T-shaped target.
+smolvla_full40k_s2000_040000_a8_n100,SmolVLA,standard,206,all,40000,40000,2000,8,10,,training sentence,none,100,41.0,31.9,50.8,0.911,Push the T-shaped block onto the T-shaped target.
+smolvla_full40k_s3000_020000_a8_n100,SmolVLA,standard,206,all,40000,20000,3000,8,10,,training sentence,none,100,41.0,31.9,50.8,0.841,Push the T-shaped block onto the T-shaped target.
+smolvla_full40k_s3000_030000_a8_n100,SmolVLA,standard,206,all,40000,30000,3000,8,10,,training sentence,none,100,55.0,45.2,64.4,0.879,Push the T-shaped block onto the T-shaped target.
+smolvla_full40k_s3000_040000_a8_n100,SmolVLA,standard,206,all,40000,40000,3000,8,10,,training sentence,none,100,52.0,42.3,61.5,0.894,Push the T-shaped block onto the T-shaped target.
 smolvla_full_s1000_005000_a8_n100,SmolVLA,standard,206,all,20000,5000,1000,8,10,,training sentence,none,100,5.0,2.2,11.2,0.594,Push the T-shaped block onto the T-shaped target.
 smolvla_full_s1000_010000_a8_n100,SmolVLA,standard,206,all,20000,10000,1000,8,10,,training sentence,none,100,29.0,21.0,38.5,0.752,Push the T-shaped block onto the T-shaped target.
 smolvla_full_s1000_015000_a8_n100,SmolVLA,standard,206,all,20000,15000,1000,8,10,,training sentence,none,100,47.0,37.5,56.7,0.884,Push the T-shaped block onto the T-shaped target.
@@ -102,10 +120,22 @@ smolvla_subsetH_s2000_010000_a8_n100,SmolVLA,standard,103,subsetH,20000,10000,20
 smolvla_subsetH_s2000_020000_a8_n100,SmolVLA,standard,103,subsetH,20000,20000,2000,8,10,,training sentence,none,100,41.0,31.9,50.8,0.788,Push the T-shaped block onto the T-shaped target.
 smolvla_subsetH_s3000_010000_a8_n100,SmolVLA,standard,103,subsetH,20000,10000,3000,8,10,,training sentence,none,100,29.0,21.0,38.5,0.713,Push the T-shaped block onto the T-shaped target.
 smolvla_subsetH_s3000_020000_a8_n100,SmolVLA,standard,103,subsetH,20000,20000,3000,8,10,,training sentence,none,100,37.0,28.2,46.8,0.729,Push the T-shaped block onto the T-shaped target.
+smolvla_visionftA_s1000_010000_a8_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",21,subsetA,20000,10000,1000,8,10,,training sentence,none,100,4.0,1.6,9.8,0.264,Push the T-shaped block onto the T-shaped target.
+smolvla_visionftA_s1000_020000_a8_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",21,subsetA,20000,20000,1000,8,10,,training sentence,none,100,2.0,0.6,7.0,0.295,Push the T-shaped block onto the T-shaped target.
+smolvla_visionftH_s1000_010000_a8_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",103,subsetH,20000,10000,1000,8,10,,training sentence,none,100,34.0,25.5,43.7,0.877,Push the T-shaped block onto the T-shaped target.
+smolvla_visionftH_s1000_020000_a8_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",103,subsetH,20000,20000,1000,8,10,,training sentence,none,100,49.0,39.4,58.7,0.899,Push the T-shaped block onto the T-shaped target.
 smolvla_visionft_s1000_010000_a8_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,10000,1000,8,10,,training sentence,none,100,56.0,46.2,65.3,0.916,Push the T-shaped block onto the T-shaped target.
 smolvla_visionft_s1000_020000_a8_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,20000,1000,8,10,,training sentence,none,100,70.0,60.4,78.1,0.946,Push the T-shaped block onto the T-shaped target.
 smolvla_visionft_s1000_020000_a8_perturb-dark_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,20000,1000,8,10,,training sentence,dark,100,49.0,39.4,58.7,0.879,Push the T-shaped block onto the T-shaped target.
 smolvla_visionft_s1000_020000_a8_perturb-noise_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,20000,1000,8,10,,training sentence,noise,100,63.0,53.2,71.8,0.898,Push the T-shaped block onto the T-shaped target.
+smolvla_visionft_s2000_010000_a8_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,10000,2000,8,10,,training sentence,none,100,52.0,42.3,61.5,0.888,Push the T-shaped block onto the T-shaped target.
+smolvla_visionft_s2000_020000_a8_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,20000,2000,8,10,,training sentence,none,100,73.0,63.6,80.7,0.94,Push the T-shaped block onto the T-shaped target.
+smolvla_visionft_s2000_020000_a8_perturb-dark_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,20000,2000,8,10,,training sentence,dark,100,55.0,45.2,64.4,0.885,Push the T-shaped block onto the T-shaped target.
+smolvla_visionft_s2000_020000_a8_perturb-noise_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,20000,2000,8,10,,training sentence,noise,100,69.0,59.4,77.2,0.934,Push the T-shaped block onto the T-shaped target.
+smolvla_visionft_s3000_010000_a8_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,10000,3000,8,10,,training sentence,none,100,55.0,45.2,64.4,0.891,Push the T-shaped block onto the T-shaped target.
+smolvla_visionft_s3000_020000_a8_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,20000,3000,8,10,,training sentence,none,100,65.0,55.3,73.6,0.902,Push the T-shaped block onto the T-shaped target.
+smolvla_visionft_s3000_020000_a8_perturb-dark_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,20000,3000,8,10,,training sentence,dark,100,57.0,47.2,66.3,0.832,Push the T-shaped block onto the T-shaped target.
+smolvla_visionft_s3000_020000_a8_perturb-noise_n100,SmolVLA,"vision encoder unfrozen, rest of VLM frozen",206,all,20000,20000,3000,8,10,,training sentence,noise,100,52.0,42.3,61.5,0.916,Push the T-shaped block onto the T-shaped target.
 smolvla_vlmft_s1000_010000_a8_n100,SmolVLA,"VLM unfrozen, vision encoder frozen",206,all,20000,10000,1000,8,10,,training sentence,none,100,33.0,24.6,42.7,0.694,Push the T-shaped block onto the T-shaped target.
 smolvla_vlmft_s1000_020000_a8_n100,SmolVLA,"VLM unfrozen, vision encoder frozen",206,all,20000,20000,1000,8,10,,training sentence,none,100,38.0,29.1,47.8,0.754,Push the T-shaped block onto the T-shaped target.
 smolvla_vlmft_s1000_020000_a8_perturb-dark_n100,SmolVLA,"VLM unfrozen, vision encoder frozen",206,all,20000,20000,1000,8,10,,training sentence,dark,100,21.0,14.2,30.0,0.53,Push the T-shaped block onto the T-shaped target.

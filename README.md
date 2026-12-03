@@ -12,15 +12,16 @@ A small pretrained VLA (SmolVLA, 450M) against a classic imitation-learning poli
 trained from scratch) on PushT, 100 evaluation episodes per checkpoint, the same start positions for every
 policy, up to 3 training seeds.
 
-1. **Who wins depends on what you hold equal.** At equal training *steps*, SmolVLA wins clearly
-   (all 206 demos, 20k steps: **42% ± 3** vs. **10% ± 4**, 3 seeds each). At equal training *time* on the
-   laptop GPU (Diffusion Policy steps are ~4× cheaper), Diffusion Policy matches or exceeds it: **57% ± 10**
-   after 80k steps in ~4.4 h vs. SmolVLA's 42% ± 3 in ~4.5 h (3 seeds each; +15 points [+1, +29], not
-   significant after correcting for 7 comparisons). With SmolVLA's default recipe (frozen vision-language
-   backbone), pretraining buys faster learning per step, not a better end result.
+1. **Who wins depends on what you hold equal, and on how SmolVLA is fine-tuned.** At equal training *steps*,
+   SmolVLA wins clearly (all 206 demos, 20k steps: **42% ± 3** vs. **10% ± 4**, 3 seeds each). But a SmolVLA
+   step costs 3.8× a Diffusion Policy step (6.7× with the vision encoder unfrozen). At equal training *cost*
+   (~140k Diffusion-Policy-step equivalents, 3 seeds each), the ordering is: SmolVLA with the vision encoder
+   unfrozen **69% ± 4**, Diffusion Policy **59% ± 8**, SmolVLA with its default frozen recipe **45% ± 6**,
+   the same at ~70k equivalents. Each is at least as good as the next; the gaps (+10, +14 points) are not
+   significant with 3 seeds. The frozen recipe plateaus early; Diffusion Policy keeps improving.
 2. **Pretraining needs a minimum of data.** At the same budget, SmolVLA pulls ahead from ~100 demos
-   (103 demos: **33% ± 10** vs. **12% ± 3**, 3 seeds each) and learns much faster (all demos, 10k steps: 31% vs. 1%). With 21 demos both fail
-   (2–4%).
+   (103 demos: **33% ± 10** vs. **12% ± 3**, 3 seeds each; 49% with the vision encoder unfrozen, 1 seed) and
+   learns much faster (all demos, 10k steps: 31% vs. 1%). With 21 demos every variant fails (2–4%).
 3. **An uninformative instruction is load-bearing.** Every PushT demo has the same sentence, yet SmolVLA
    collapses without it (empty instruction: 0%, the env id "PushT-v0": 1%) and loses ~10 points on
    paraphrases (33% on 4 held-out sentences). Training with 10 paraphrases and 10% empty instructions fixes
@@ -32,11 +33,11 @@ policy, up to 3 training seeds.
 
 5. **SmolVLA's frozen vision encoder is the bottleneck, for success and for robustness.** With the default
    recipe (only the action expert trained), SmolVLA collapses under pixel noise (0–2%, 3 seeds) while
-   Diffusion Policy is barely affected (49% ± 6); 40% darker images hurt both (~10–13%). Unfreezing the
-   whole model raises SmolVLA to **65% ± 6** clean, 54% dark and 57% noisy (3 seeds), the best results in
-   the study. Unfreezing only the vision encoder (186M trainable parameters, 14.8 GiB GPU memory) gives the
-   same (70%, 49%, 63%); unfreezing only the language/fusion layers changes nothing (38%, 21%, 0%). The
-   pretrained vision encoder doesn't transfer to PushT's 96×96 synthetic images until it is adapted.
+   Diffusion Policy is barely affected (49% ± 6); 40% darker images hurt both (~10–13%). Unfreezing only the
+   vision encoder (186M trainable parameters, 14.8 GiB GPU memory) gives the best results in the study:
+   **69% ± 4** clean, **54% ± 4** dark, **61% ± 9** noisy (3 seeds); unfreezing everything gives about the
+   same (65% ± 6, 54%, 57%), unfreezing only the language/fusion layers nothing (38%, 21%, 0%). The pretrained
+   vision encoder doesn't transfer to PushT's 96×96 synthetic images until it is adapted.
 
 6. **Inference speed depends on settings more than on architecture.** With its default sampler (100 DDPM
    steps), Diffusion Policy needs 2,030 ms per chunk on the laptop GPU vs. SmolVLA's 718 ms, and misses the
@@ -45,7 +46,7 @@ policy, up to 3 training seeds.
    time on the CPU. At batch size 1, FLOPs and parameter counts don't predict latency (SmolVLA is
    launch-bound; Diffusion Policy spends half its GPU time on memory-layout conversions).
 
-![Success vs. training steps and vs. training time](results/figures/training_curves.png)
+![Success vs. training cost for the four policies](results/figures/equal_cost.png)
 
 Details per step in [notes/](notes/); every number traces back to [results/summary.csv](results/summary.csv).
 
@@ -123,7 +124,9 @@ seeds where there are several (number of seeds in brackets); a single run's 95% 
 | Diffusion Policy, from scratch | 20k steps (~1.2 h) | 10% ± 4 (3) | 0.74 |
 | Diffusion Policy, from scratch | 80k steps (~4.4 h, equal time) | **57% ± 10** (3) | 0.93 |
 | SmolVLA, vision encoder and VLM unfrozen | 20k steps | **65% ± 6** (3) | 0.92 |
-| SmolVLA, vision encoder unfrozen only | 20k steps | **70%** (1) | 0.95 |
+| SmolVLA, vision encoder unfrozen only | 20k steps | **69% ± 4** (3) | 0.93 |
+| Diffusion Policy, from scratch | 140k steps (equal cost to vision-only SmolVLA) | 59% ± 8 (3) | 0.95 |
+| SmolVLA, frozen | 40k steps (equal cost) | 45% ± 6 (3) | 0.89 |
 | Diffusion Policy, pretrained `lerobot/diffusion_pusht` | 200k steps × batch 64 | 63% (1) | 0.93 |
 
 **Data scaling, same budget (20k steps, batch 32)**
@@ -150,9 +153,10 @@ Details: [notes/04-low-data.md](notes/04-low-data.md), [notes/04b-instructions.m
 
 **Significance** of the planned comparisons ([scripts/stats.py](scripts/stats.py), [results/stats.csv](results/stats.csv)):
 hierarchical paired bootstrap over training seeds and the shared start positions (McNemar for single
-models), Holm-corrected for 7 comparisons. Significant: equal steps (+32 points), 103 demos (+21),
+models), Holm-corrected for 9 comparisons. Significant: equal steps (+32 points), 103 demos (+21),
 unfrozen vs. default SmolVLA (+22), robustness to noise (DP +48). Not significant after correction: equal
-time (DP +15) and held-out instructions (+7). DDIM 10 vs. DDPM 100: no detectable difference (−2 points
+time on the laptop (DP +15), equal cost ~140k (vision-only SmolVLA vs. DP +10; DP vs. frozen SmolVLA +14) and
+held-out instructions (+7). DDIM 10 vs. DDPM 100: no detectable difference (−2 points
 [−14, +10]).
 
 **Latency per action chunk** (batch size 1; laptop RTX 4060 GPU, or CPU limited to 4 threads; one run)
@@ -227,7 +231,7 @@ scripts/                  everything that runs, by step:
   latency.py                5: inference latency and FLOPs per chunk
   run_evals.sh              all 100-episode evaluations
   collect_results.py        gather evaluations into results/summary.csv
-  make_plots.py             figures in results/figures/
+  make_plots.py             figures in results/figures/ (incl. the equal-cost figure)
   stats.py                  significance tests for the planned comparisons
 results/                  summary.csv, per-run metrics and figures behind every number in this README
 notes/                    my own notes per step
