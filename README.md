@@ -1,12 +1,14 @@
 # pusht-vla
 
+[![arXiv](https://img.shields.io/badge/arXiv-2612.05650-b31b1b.svg)](https://arxiv.org/abs/2612.05650)
+
 From imitation learning to a vision-language-action (VLA) model, on one simulated task, on a laptop GPU.
 
 **Task:** PushT. An agent pushes a T-shaped block into a target pose (2D simulation, from the Diffusion Policy paper).
 **Hardware:** NVIDIA RTX 4060 Laptop GPU (8 GB), WSL2 / Ubuntu 24.04.
 **Library:** [Hugging Face LeRobot](https://huggingface.co/docs/lerobot)
 **Paper:** *When Does a Small VLA Pay Off? A Controlled Study of SmolVLA and Diffusion Policy on PushT*,
-[PDF](paper/main.pdf) (arXiv link follows).
+[arXiv:2612.05650](https://arxiv.org/abs/2612.05650) ([PDF in this repo](paper/main.pdf)).
 
 ## Key findings
 
@@ -244,6 +246,19 @@ results/                  summary.csv, per-run metrics and figures behind every 
 paper/                    the technical report: LaTeX source, figures, make_arxiv.sh (upload package)
 notes/                    my own notes per step
 outputs/                  plots, training runs, checkpoints and raw eval output (not committed)
+```
+
+## Citation
+
+```bibtex
+@misc{patrone2026smallvla,
+  title         = {When Does a Small {VLA} Pay Off? A Controlled Study of {SmolVLA} and Diffusion Policy on {PushT}},
+  author        = {Patrone, Aniello Raffaele},
+  year          = {2026},
+  eprint        = {2612.05650},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
 ```
 
 ## License
