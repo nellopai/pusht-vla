@@ -2,8 +2,10 @@
 
 Usage: python scripts/collect_results.py
 Reads outputs/eval/*_n100/ and writes:
-  results/summary.csv            one row per evaluation run
-  results/runs/<name>.json       overall metrics, per-episode max coverage and success, instruction used
+  results/summary.csv            one row per evaluation run (task: PushT or ALOHA transfer cube)
+  results/runs/<name>.json       overall metrics, per-episode max reward and success, instruction used
+avg_max_reward is the mean per-episode maximum reward: block coverage (0-1) on PushT, the reached task stage (0-4;
+4 = cube handed over) on ALOHA.
 """
 
 import csv
@@ -23,14 +25,54 @@ NAME = re.compile(
 )
 
 
+ALOHA_NAME = re.compile(
+    r"^aloha_(?P<policy>act|dp60k|dp|frozenlr|frozennoise|visionftlr|frozen|visionft)_(?:(?P<official>official)|s(?P<seed>\d+)_(?P<step>\d{6})"
+    r"(?:_a(?P<actions>\d+))?(?:_test(?P<test>lr|full|codec))?)_n\d+$"
+)
+
+
+def parse_aloha(name):
+    """Split an ALOHA run name like aloha_frozen_s2000_020000_a40_n100 into columns."""
+    g = ALOHA_NAME.match(name).groupdict()
+    official = bool(g["official"])
+    policy = {"act": "ACT", "dp": "Diffusion Policy", "dp60k": "Diffusion Policy"}.get(g["policy"], "SmolVLA")
+    return {
+        "task": "ALOHA transfer cube",
+        "policy": policy,
+        "training": "pretrained (lerobot/act_aloha_sim_transfer_cube_human)" if official
+        else "vision encoder unfrozen, rest of VLM frozen" if g["policy"].startswith("visionft")
+        else "pixel-noise augmentation (sigma 0.02)" if g["policy"] == "frozennoise" else "standard",
+        "image": "downsampled to 72x96 (PushT resolution)" if g["policy"].endswith("lr") else "480x640",
+        "test_image": "downsampled to 72x96 (PushT resolution)" if g["test"] == "lr"
+        else "480x640" if g["test"] == "full"
+        else "AV1 round trip like the dataset videos, then as training" if g["test"] == "codec"
+        else "same as training",
+        "demos": 50,
+        "subset": "all",
+        "planned_steps": 100000 if g["policy"] == "act" else 60000 if g["policy"] == "dp60k" else 20000,
+        "checkpoint_step": 100000 if official else int(g["step"]),
+        "seed": int(g["seed"]) if g["seed"] else "",
+        "actions_per_chunk": int(g["actions"]) if g["actions"] else 100 if policy == "ACT" else 40,
+        "flow_steps": 10 if policy == "SmolVLA" else "",
+        "dp_sampler": "DDPM 100" if policy == "Diffusion Policy" else "",
+        "test_instruction": "training sentence" if policy == "SmolVLA" else "n/a",
+        "perturbation": "none",
+    }
+
+
 def parse(name):
     """Split a run name like smolvla_subsetH_s2000_020000_a8_n100 into columns."""
+    if name.startswith("aloha_"):
+        return parse_aloha(name)
     m = NAME.match(name)
     if not m:
         return {}
     g = m.groupdict()
     pretrained = g["data"] == "pretrained"
     return {
+        "task": "PushT",
+        "image": "96x96",
+        "test_image": "same as training",
         "policy": "Diffusion Policy" if g["policy"] == "dp" else "SmolVLA",
         "training": "pretrained (lerobot/diffusion_pusht)" if pretrained
         else "instruction augmentation" if g["data"] == "promptaug"
@@ -61,7 +103,7 @@ for run in sorted(EVAL_DIR.glob("*_n100")):
     metrics = info["per_task"][0]["metrics"]
     task_file = run / "task_descriptions.json"
     task = next(iter(json.loads(task_file.read_text()).values())) if task_file.exists() else None
-    if run.name.startswith("dp_"):
+    if run.name.startswith(("dp_", "aloha_act", "aloha_dp")):
         task = "n/a (no language input)"
     lo, hi = overall["pc_success_ci95"]
     rows.append({
@@ -71,7 +113,7 @@ for run in sorted(EVAL_DIR.glob("*_n100")):
         "success_pct": round(overall["pc_success"], 1),
         "ci95_low": round(lo, 1),
         "ci95_high": round(hi, 1),
-        "avg_max_coverage": round(overall["avg_max_reward"], 3),
+        "avg_max_reward": round(overall["avg_max_reward"], 3),
         "instruction": task,
     })
     (OUT / "runs" / f"{run.name}.json").write_text(json.dumps({
@@ -86,4 +128,4 @@ with open(OUT / "summary.csv", "w", newline="") as f:
     writer.writeheader()
     writer.writerows(rows)
 for r in rows:
-    print(f"{r['run']:50s} {r['success_pct']:5.1f}% [{r['ci95_low']}, {r['ci95_high']}]  cov {r['avg_max_coverage']}")
+    print(f"{r['run']:50s} {r['success_pct']:5.1f}% [{r['ci95_low']}, {r['ci95_high']}]  max reward {r['avg_max_reward']}")

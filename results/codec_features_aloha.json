@@ -1,0 +1,21 @@
+{
+  "n_frames": 400,
+  "episodes": 10,
+  "gap_frames": 5,
+  "pixel_mean_abs_diff_raw_vs_codec_0_255": 0.40148900010850697,
+  "codec_bytes_per_frame": 6673.905,
+  "full_res_480x640": {
+    "median_dist_codec": 0.015217006206512451,
+    "median_dist_later": 0.019854575395584106,
+    "median_dist_other": 0.13049057126045227,
+    "ratio_codec_to_later": 0.7663103938102722,
+    "frac_codec_larger_than_later": 0.34
+  },
+  "low_res_72x96": {
+    "median_dist_codec": 0.0009114742279052734,
+    "median_dist_later": 0.010201573371887207,
+    "median_dist_other": 0.10522377490997314,
+    "ratio_codec_to_later": 0.08329132199287415,
+    "frac_codec_larger_than_later": 0.07
+  }
+}

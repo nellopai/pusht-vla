@@ -34,7 +34,7 @@ plt.rcParams.update({
 
 
 def load():
-    return [r for r in csv.DictReader(open("results/summary.csv")) if r.get("policy")]
+    return [r for r in csv.DictReader(open("results/summary.csv")) if r.get("policy") and r["task"] == "PushT"]
 
 
 def curve(rows, **match):

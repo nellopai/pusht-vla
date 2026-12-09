@@ -10,6 +10,11 @@ Every evaluation uses the same 100 start positions (environment seeds 1000-1099)
   - Single models on the same starts: exact McNemar test (binomial test on the discordant episodes).
   - Holm correction over the planned comparisons (fixed list below, decided before looking at the tests;
     8-9 were added with the equal-cost runs, before their results).
+  - Second task (ALOHA transfer cube): its own family of comparisons with its own Holm correction, so the PushT
+    results are unchanged. A1-A3 and A6 follow the experiment design (frozen vs. unfrozen as the main question,
+    40 actions per chunk as the main setting); they were written down after the first seed's results and
+    before the remaining seeds. A4-A5 (equal cost) were added before the 60k-step Diffusion Policy results, A7 (low resolution) before
+    the low-resolution runs.
 """
 
 import csv
@@ -86,9 +91,63 @@ COMPARISONS = [  # name, A runs, B runs (A - B)
 ]
 
 
+AL = "020000_a40_n100"
+ALOHA_COMPARISONS = [  # name, A runs, B runs (A - B); seeds 1000-3000
+    ("A1 ALOHA: SmolVLA vision encoder unfrozen vs frozen (20k)",
+     seeds("aloha_visionft", AL, (1000, 2000, 3000)), seeds("aloha_frozen", AL, (1000, 2000, 3000))),
+    ("A2 ALOHA: SmolVLA frozen (20k) vs ACT (100k)",
+     seeds("aloha_frozen", AL, (1000, 2000, 3000)), seeds("aloha_act", "100000_n100", (1000, 2000, 3000))),
+    ("A3 ALOHA equal steps: SmolVLA frozen vs DP (20k)",
+     seeds("aloha_frozen", AL, (1000, 2000, 3000)), seeds("aloha_dp", "020000_n100", (1000, 2000, 3000))),
+    ("A4 ALOHA equal cost: SmolVLA frozen 20k vs DP 40k (60k schedule)",
+     seeds("aloha_frozen", AL, (1000, 2000, 3000)), seeds("aloha_dp60k", "040000_n100", (1000, 2000, 3000))),
+    ("A5 ALOHA equal cost: SmolVLA unfrozen 20k vs DP 60k",
+     seeds("aloha_visionft", AL, (1000, 2000, 3000)), seeds("aloha_dp60k", "060000_n100", (1000, 2000, 3000))),
+    ("A6 ALOHA chunk: SmolVLA frozen, 40 vs 8 actions per chunk",
+     seeds("aloha_frozen", AL, (1000, 2000, 3000)), seeds("aloha_frozen", "020000_a8_n100", (1000, 2000, 3000))),
+    # Added before its results: images degraded to PushT's resolution (72x96) on the same task and demonstrations
+    ("A7 ALOHA low resolution: SmolVLA vision encoder unfrozen vs frozen",
+     seeds("aloha_visionftlr", AL, (1000, 2000, 3000)), seeds("aloha_frozenlr", AL, (1000, 2000, 3000))),
+    # Added after seeing the results (exploratory): frozen SmolVLA scored higher at low than at full resolution
+    ("A8 ALOHA resolution: SmolVLA frozen, 72x96 vs 480x640 images (exploratory)",
+     seeds("aloha_frozenlr", AL, (1000, 2000, 3000)), seeds("aloha_frozen", AL, (1000, 2000, 3000))),
+    # Added before its results (after inference-time and codec explanations were ruled out): does pixel-noise
+    # augmentation at 480x640 give the low-res gain while keeping full resolution?
+    ("A9 ALOHA noise augmentation: SmolVLA frozen 480x640, noise sigma 0.02 vs none",
+     seeds("aloha_frozennoise", AL, (1000, 2000, 3000)), seeds("aloha_frozen", AL, (1000, 2000, 3000))),
+]
+
+
+def holm(rows):
+    order = sorted(range(len(rows)), key=lambda i: rows[i]["p"])
+    running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (len(rows) - rank) * rows[i]["p"]))
+        rows[i]["p_holm"] = running
+
+
 def main():
     rows = []
-    for name, ra, rb in COMPARISONS:
+    for family, comparisons in (("PushT", COMPARISONS), ("ALOHA", ALOHA_COMPARISONS)):
+        fam = run_family(comparisons)
+        holm(fam)
+        for r in fam:
+            r["family"] = family
+        rows += fam
+    for r in rows:
+        r["p"], r["p_holm"] = f"{r['p']:.4f}", f"{r['p_holm']:.4f}"
+    with open("results/stats.csv", "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    for r in rows:
+        print(f"{r['comparison']:66s} {r['diff_pct']:+6.1f} pts [{r['ci95_low']:+.1f}, {r['ci95_high']:+.1f}]  "
+              f"p={r['p']} holm={r['p_holm']}  seeds {r['n_seeds_a']}v{r['n_seeds_b']}  {r['method']} {r['note']}")
+
+
+def run_family(comparisons):
+    rows = []
+    for name, ra, rb in comparisons:
         a, b = group(ra), group(rb)
         if a is None or b is None:
             print(f"skip (missing runs): {name}")
@@ -107,21 +166,7 @@ def main():
         rows.append({"comparison": name, "n_seeds_a": len(a), "n_seeds_b": len(b),
                      "diff_pct": round(100 * d, 1), "ci95_low": round(100 * lo, 1), "ci95_high": round(100 * hi, 1),
                      "p": p, "method": method, "note": note})
-    # Holm correction
-    order = sorted(range(len(rows)), key=lambda i: rows[i]["p"])
-    running = 0.0
-    for rank, i in enumerate(order):
-        running = max(running, min(1.0, (len(rows) - rank) * rows[i]["p"]))
-        rows[i]["p_holm"] = running
-    for r in rows:
-        r["p"], r["p_holm"] = f"{r['p']:.4f}", f"{r['p_holm']:.4f}"
-    with open("results/stats.csv", "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-    for r in rows:
-        print(f"{r['comparison']:66s} {r['diff_pct']:+6.1f} pts [{r['ci95_low']:+.1f}, {r['ci95_high']:+.1f}]  "
-              f"p={r['p']} holm={r['p_holm']}  seeds {r['n_seeds_a']}v{r['n_seeds_b']}  {r['method']} {r['note']}")
+    return rows
 
 
 if __name__ == "__main__":
