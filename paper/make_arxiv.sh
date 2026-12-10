@@ -5,14 +5,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-cp ../results/figures/data_scaling.pdf ../results/figures/equal_cost.pdf figures/
+cp ../results/figures/data_scaling.pdf ../results/figures/equal_cost.pdf ../results/figures/aloha_resolution.pdf figures/
 latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex > /dev/null
 
 rm -rf arxiv arxiv.zip
 mkdir -p arxiv/figures
 cp main.tex main.bbl arxiv/
 cp figures/architecture.tex figures/diffusion_policy.tex figures/pusht_observations.pdf \
-   figures/data_scaling.pdf figures/equal_cost.pdf arxiv/figures/
+   figures/data_scaling.pdf figures/equal_cost.pdf figures/aloha_resolution.pdf arxiv/figures/
 
 # Check that the package compiles on its own, the way arXiv will build it (pdflatex, no BibTeX)
 (cd arxiv && pdflatex -interaction=nonstopmode -halt-on-error main.tex > /dev/null \
