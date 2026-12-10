@@ -2,13 +2,16 @@
 
 [![arXiv](https://img.shields.io/badge/arXiv-2612.05650-b31b1b.svg)](https://arxiv.org/abs/2612.05650)
 
-From imitation learning to a vision-language-action (VLA) model, on one simulated task, on a laptop GPU.
+From imitation learning to a vision-language-action (VLA) model, on simulated tasks, on a laptop GPU.
 
-**Task:** PushT. An agent pushes a T-shaped block into a target pose (2D simulation, from the Diffusion Policy paper).
-**Hardware:** NVIDIA RTX 4060 Laptop GPU (8 GB), WSL2 / Ubuntu 24.04.
+**Tasks:** PushT. An agent pushes a T-shaped block into a target pose (2D simulation, from the Diffusion Policy paper).
+Second task: ALOHA transfer cube. Two robot arms hand a cube over (3D MuJoCo simulation, from the ACT paper).
+**Hardware:** NVIDIA RTX 4060 Laptop GPU (8 GB), WSL2 / Ubuntu 24.04; extra seeds, unfrozen SmolVLA and ALOHA on an
+NVIDIA GPU with 48 GB.
 **Library:** [Hugging Face LeRobot](https://huggingface.co/docs/lerobot)
 **Paper:** *When Does a Small VLA Pay Off? A Controlled Study of SmolVLA and Diffusion Policy on PushT*,
-[arXiv:2612.05650](https://arxiv.org/abs/2612.05650) ([PDF in this repo](paper/main.pdf)).
+[arXiv:2612.05650](https://arxiv.org/abs/2612.05650). The [PDF in this repo](paper/main.pdf) is the updated version
+with the second task (ALOHA).
 
 ## Key findings
 
@@ -52,6 +55,21 @@ policy, up to 3 training seeds.
    predict latency (SmolVLA is launch-bound; Diffusion Policy spends half its GPU time on memory-layout
    conversions).
 
+7. **Second task (ALOHA transfer cube): whether to adapt the encoder depends on the images, not on the VLA.**
+   On rendered 3D scenes, SmolVLA's frozen default recipe already matches ACT, the policy built for this task
+   (**74% ± 1** vs. **75% ± 5**, 3 seeds each), and unfreezing the vision encoder brings nothing (76% ± 1).
+   Diffusion Policy does not catch up at equal cost (67% ± 4). Reducing ALOHA's images to PushT's resolution
+   (72×96) does not bring back the PushT problem: the frozen encoder still suffices, so it was the image
+   content, not its size. Surprisingly, the frozen recipe is even *better* at low resolution (**89% ± 2**).
+   The reason is fine detail, not image size: at full resolution the frozen features react more to faint pixel
+   noise than to the robot's motion, while carrying the same task information (linear probe R² 0.88 vs. 0.89).
+   **Blurring the 480×640 input (σ = 2.5 px, in training and evaluation) gives the same 89% ± 2** (+15 points,
+   significant after correction, planned before the runs). Pixel-noise augmentation does not help (68% ± 3), and
+   a mismatch between the dataset's video codec and the simulator's raw frames is ruled out (76% with matched
+   compression).
+
+![Frozen SmolVLA on ALOHA: training vs. test image resolution](results/figures/aloha_resolution.png)
+
 ![Success vs. training cost for the four policies](results/figures/equal_cost.png)
 
 Details per step in [notes/](notes/); every number traces back to [results/summary.csv](results/summary.csv).
@@ -77,8 +95,9 @@ setting where a small specialised policy should be strongest. So the questions a
 | 3 | SmolVLA: test run (memory, speed), then fine-tune on all demonstrations | done ([notes](notes/03-smolvla.md)) |
 | 4 | Low-data regime: Diffusion Policy and SmolVLA on 10% and 50% of the demonstrations; equal-steps and equal-time controls; 3 training seeds | done ([notes](notes/04-low-data.md)) |
 | 4b | Instruction augmentation: fine-tune SmolVLA with varied instructions, test on held-out ones | done ([notes](notes/04b-instructions.md)) |
-| 5 | Latency on GPU and CPU (incl. flow-matching steps), robustness to a visual perturbation | running ([notes](notes/05-latency.md)) |
-| 6 | Write-up: technical report | |
+| 5 | Latency on GPU and CPU (incl. flow-matching steps), robustness to a visual perturbation | done ([notes](notes/05-latency.md)) |
+| 6 | Write-up: technical report | done ([paper/](paper/), [arXiv](https://arxiv.org/abs/2612.05650)) |
+| 7 | Second task: ALOHA transfer cube (ACT, Diffusion Policy, SmolVLA); image resolution, blur, codec and noise analysis | done |
 
 ## Setup
 
@@ -176,6 +195,27 @@ held-out instructions (+7). DDIM 10 vs. DDPM 100: no detectable difference (−2
 
 All settings (DDPM/DDIM 50 and 20, 2 flow steps): [notes/05-latency.md](notes/05-latency.md), [results/latency.json](results/latency.json).
 
+**Second task: ALOHA transfer cube** (50 human demonstrations, 480×640 top camera, 14 joints, 50 Hz; 100 episodes
+per entry; SmolVLA executes 40 actions per chunk; training cost per run measured alone on the 48 GB GPU)
+
+| Policy | Training | Success rate | Cost per run |
+|---|---|---|---|
+| ACT, from scratch | 100k steps, batch 8 | 75% ± 5 (3) | 6,700 s |
+| ACT, LeRobot reference `lerobot/act_aloha_sim_transfer_cube_human` | 100k steps | 77% (1) | – |
+| Diffusion Policy, from scratch | 20k steps | 62% ± 3 (3) | 3,000 s |
+| Diffusion Policy, from scratch | 40k / 60k steps (60k-step schedule) | 67% ± 4 / 65% ± 11 (3) | 6,100 / 9,100 s |
+| SmolVLA, frozen (default) | 20k steps | **74% ± 1** (3) | 5,500 s |
+| SmolVLA, vision encoder unfrozen | 20k steps | **76% ± 1** (3) | 9,600 s |
+| SmolVLA, frozen, images at 72×96 | 20k steps | **89% ± 2** (3) | – |
+| SmolVLA, vision encoder unfrozen, images at 72×96 | 20k steps | 82% ± 1 (3) | – |
+| SmolVLA, frozen, 480×640 blurred (σ = 2.5 px, training and evaluation) | 20k steps | **89% ± 2** (3) | – |
+| SmolVLA, frozen, 480×640 + pixel-noise augmentation (training only) | 20k steps | 68% ± 3 (3) | – |
+
+Executing 8 actions per chunk instead of 40 costs SmolVLA 16 points (59% ± 9 frozen, 60% ± 2 unfrozen). The ALOHA
+comparisons are a separate family in [scripts/stats.py](scripts/stats.py) (Holm-corrected); the blur and noise
+tests were planned before their runs, the low- vs. full-resolution comparison and the codec test were added after
+seeing results and are reported as exploratory.
+
 ## Reproduce
 
 ```bash
@@ -211,6 +251,22 @@ python scripts/collect_results.py    # results/summary.csv
 python scripts/make_plots.py         # results/figures/
 python scripts/stats.py              # significance tests: results/stats.csv
 python scripts/latency.py            # step 5: results/latency.json (laptop on AC power)
+
+# step 7: ALOHA transfer cube (48 GB GPU), 3 seeds each (--seed=1000/2000/3000)
+bash scripts/train_act_aloha.sh aloha_act_s1000 --seed=1000
+bash scripts/train_diffusion_aloha.sh aloha_dp_s1000 --seed=1000
+bash scripts/train_diffusion_aloha.sh aloha_dp60k_s1000 --seed=1000 --steps=60000 --save_freq=10000
+bash scripts/train_smolvla_aloha.sh aloha_frozen_s1000 --seed=1000
+LEROBOT_TRAIN="python scripts/train_smolvla_visionft.py" bash scripts/train_smolvla_aloha.sh aloha_visionft_s1000 \
+  --seed=1000 --policy.train_expert_only=true --policy.freeze_vision_encoder=false
+LEROBOT_TRAIN="python scripts/train_smolvla_lowres.py" bash scripts/train_smolvla_aloha.sh aloha_frozenlr_s1000 --seed=1000
+bash scripts/run_aloha_blur.sh 0 1000          # Gaussian blur at 480x640: training and evaluation
+bash scripts/run_aloha_noise.sh 0 1000         # pixel-noise augmentation: training and evaluation
+bash scripts/run_aloha_evals.sh                # all ALOHA evaluations (skips finished ones)
+bash scripts/run_aloha_crossres.sh 0 1000      # swap training/test resolution
+bash scripts/run_aloha_codec.sh 0 1000         # test images through the dataset's AV1 codec
+python scripts/encoder_features_aloha.py       # frozen-encoder feature sensitivity and linear probes
+python scripts/codec_features_aloha.py         # feature shift caused by the codec
 ```
 
 Exact package versions are in [requirements-lock.txt](requirements-lock.txt)
@@ -242,6 +298,10 @@ scripts/                  everything that runs, by step:
   collect_results.py        gather evaluations into results/summary.csv
   make_plots.py             figures in results/figures/ (incl. the equal-cost figure)
   stats.py                  significance tests for the planned comparisons
+  train_*_aloha.sh          7: ACT, Diffusion Policy and SmolVLA on ALOHA transfer cube
+  run_aloha_*.sh            7: ALOHA evaluations, resolution swap, codec test, noise augmentation
+  lowres_patch.py, blur_patch.py, codec_patch.py, noise_patch.py   7: image changes for the resolution analysis
+  encoder_features_aloha.py, codec_features_aloha.py 7: frozen-encoder feature analysis
 results/                  summary.csv, per-run metrics and figures behind every number in this README
 paper/                    the technical report: LaTeX source, figures, make_arxiv.sh (upload package)
 notes/                    my own notes per step

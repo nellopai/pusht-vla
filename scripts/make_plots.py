@@ -6,6 +6,7 @@ Figure 1 (training_curves): success vs. training, all 206 demos, in two panels w
   (a) per training step, (b) per hour of training on the laptop GPU (RTX 4060 Laptop, batch 32).
   Equal steps favours SmolVLA; equal time doesn't. Thin line = mean over seeds, dots = single seeds.
 Figure 2 (data_scaling): success vs. number of demos at the same budget (20k steps, batch 32).
+Figure aloha_resolution: frozen SmolVLA on ALOHA transfer cube, success per training/test image condition.
 """
 
 import csv
@@ -23,6 +24,7 @@ SEC_PER_STEP = {"Diffusion Policy": 0.21, "SmolVLA": 0.80}  # laptop GPU, batch 
 
 # Colours: default validated categorical slots 1-2 (blue, orange); marker shape and labels as second cue
 BLUE, ORANGE, GREY = "#2a78d6", "#eb6834", "#52514e"
+AQUA = "#00b894"  # categorical slot 3
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 plt.rcParams.update({
     "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,
@@ -162,6 +164,54 @@ def data_scaling(rows):
     save(fig, "data_scaling")
 
 
+ALOHA_ROWS = [  # label, run prefix, run suffix, colour (= training images)
+    ("test 480×640", "aloha_frozen", "020000_a40_n100", BLUE),
+    ("test 72×96", "aloha_frozen", "020000_a40_testlr_n100", BLUE),
+    ("test 480×640, AV1 round trip", "aloha_frozen", "020000_a40_testcodec_n100", BLUE),
+    ("test 72×96", "aloha_frozenlr", "020000_a40_n100", ORANGE),
+    ("test 480×640", "aloha_frozenlr", "020000_a40_testfull_n100", ORANGE),
+    ("test AV1 round trip, then 72×96", "aloha_frozenlr", "020000_a40_testcodec_n100", ORANGE),
+    ("test 480×640, blurred", "aloha_frozenblur", "020000_a40_n100", AQUA),
+    ("test 480×640", "aloha_frozennoise", "020000_a40_n100", GREY),
+]
+ALOHA_GROUPS = {"aloha_frozen": "trained on 480×640", "aloha_frozenlr": "trained on 72×96",
+                "aloha_frozenblur": "trained on 480×640, blurred (σ = 2.5 px)",
+                "aloha_frozennoise": "trained on 480×640 + pixel noise"}
+
+
+def aloha_resolution(all_rows):
+    succ = {r["run"]: float(r["success_pct"]) for r in all_rows if r["run"].startswith("aloha_")}
+    items = []
+    for label, prefix, suffix, color in ALOHA_ROWS:
+        vals = [succ[k] for s in (1000, 2000, 3000) if (k := f"{prefix}_s{s}_{suffix}") in succ]
+        if vals:
+            items.append((label, prefix, color, vals))
+    fig, ax = plt.subplots(figsize=(7, 0.42 * len(items) + 1.4))
+    y, ys, prev = 0.0, [], None
+    for label, prefix, color, vals in items:
+        if prev is not None and prefix != prev:
+            y += 0.6  # gap between training conditions
+        ys.append(y)
+        m = mean(vals)
+        ax.barh(y, m, height=0.62, color=color, alpha=0.85, zorder=2)
+        ax.scatter(vals, [y] * len(vals), s=16, color=INK, alpha=0.6, lw=0, zorder=3)
+        ax.text(max(m, *vals) + 2, y, f"{m:.0f}%", va="center", ha="left", fontsize=9, color=INK, zorder=4)
+        if prefix != prev:
+            ax.text(-1, y - 0.55, ALOHA_GROUPS[prefix], ha="right", va="center", fontsize=9, color=INK,
+                    fontweight="bold", transform=ax.transData)
+        prev = prefix
+        y += 1.0
+    ax.set_yticks(ys, [it[0] for it in items], fontsize=9)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 100)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("success rate (%), 100 episodes; bar = mean of 3 training seeds, dots = single seeds")
+    ax.set_title("Frozen SmolVLA on ALOHA transfer cube: training vs. test images", loc="left",
+                 fontsize=9.5, color=INK2)
+    fig.tight_layout()
+    save(fig, "aloha_resolution")
+
+
 def save(fig, name):
     OUT.mkdir(parents=True, exist_ok=True)
     for ext in ("png", "pdf"):
@@ -175,3 +225,4 @@ if __name__ == "__main__":
     training_curves(rows)
     data_scaling(rows)
     equal_cost(rows)
+    aloha_resolution(list(csv.DictReader(open("results/summary.csv"))))

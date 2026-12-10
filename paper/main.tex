@@ -44,7 +44,11 @@ under pixel noise and without its training instruction, and at equal training co
 it. Adapting only the vision encoder makes SmolVLA the most accurate and most robust policy in our study (68\%
 success, 54--61\% under perturbations) and at least as good as Diffusion Policy at equal compute. Conversely,
 Diffusion Policy's apparent inference cost disappears with a 10-step DDIM sampler (212\,ms per action chunk on a
-laptop GPU). We release code, configurations and per-episode results.
+laptop GPU). On a second task with rendered 3D scenes (ALOHA transfer cube), the frozen recipe matches the
+task-specific ACT, even when the images are reduced to PushT's resolution, so whether to adapt the encoder depends on
+the target images rather than on the VLA. There, simply blurring the input in training and evaluation raises the
+frozen recipe from 74\% to 89\%: its full-resolution features are dominated by fine pixel detail. We release code,
+configurations and per-episode results.
 \end{abstract}
 
 % ---------------------------------------------------------------- 1
@@ -58,11 +62,13 @@ hundred demonstrations and a single consumer GPU. Small VLAs such as SmolVLA~\ci
 parameters, are designed for exactly this setting. Do they pay off there, compared with a specialist policy trained
 from scratch?
 
-We study this question on PushT, the narrow, single-instruction task on which Diffusion
+We study this question mainly on PushT, the narrow, single-instruction task on which Diffusion
 Policy~\citep{chi2023diffusionpolicy} was introduced. This is the setting where a specialist should be strongest,
 which makes it a useful lower bound on the value of VLA pretraining. We compare SmolVLA with Diffusion Policy
 under controlled budgets: equal training steps, equal training cost and equal data, with three training seeds,
-shared evaluation start positions and paired significance tests.
+shared evaluation start positions and paired significance tests. We then repeat the main comparison on a second
+task with very different images, the ALOHA transfer cube~\citep{zhao2023act} (rendered 3D scenes, two arms), against
+Diffusion Policy and ACT, the specialist designed for it, to test which of the PushT findings depend on the images.
 
 The answer depends on what is held equal and on how each method is configured. At equal steps SmolVLA learns much
 faster and needs fewer demonstrations. With its default fine-tuning recipe, which keeps the vision-language
@@ -70,16 +76,25 @@ backbone frozen, it collapses without its training instruction and under pixel n
 compute the specialist matches it. We trace both the moderate success and the fragility to the frozen vision
 encoder: adapting only this encoder yields the most accurate and most robust policy in our study, at least as good
 as the specialist at equal compute. In the other direction, Diffusion Policy's high inference cost turns out to be
-a property of its default sampler, not of the method. Defaults mislead in both directions. For readers from
-computer vision, the central finding is about transfer: a frozen vision encoder pretrained on natural images
-serves this domain of small synthetic renderings poorly, and adapting it fixes both accuracy and robustness.
+a property of its default sampler, not of the method. Defaults mislead in both directions. On ALOHA the picture
+changes: the frozen recipe already matches ACT and adapting the encoder brings nothing, also when ALOHA's images are
+reduced to PushT's resolution, so whether to adapt the encoder depends on what the images show, not on their size.
+There, the frozen recipe even improves from 74\% to 89\% success when its input is blurred in training and evaluation:
+its full-resolution features are dominated by fine pixel detail, and removing it helps, while pixel-noise
+augmentation and a codec mismatch do not explain the gain. For readers from computer vision, the central findings
+are about transfer: a frozen vision encoder pretrained on natural images serves small synthetic renderings poorly
+and must be adapted, serves rendered 3D scenes well, and even there profits from a simple low-pass filter on its
+input.
 
 \paragraph{Contributions.}
 \begin{enumerate}
   \item A controlled comparison of a small VLA and a specialist under equal steps, equal training cost and equal data,
         with three seeds, shared evaluation starts and paired tests.
-  \item An attribution of SmolVLA's limits on this task to its frozen vision encoder, for success and
+  \item An attribution of SmolVLA's limits on PushT to its frozen vision encoder, for success and
         robustness.
+  \item A second task (ALOHA transfer cube) that separates the image domain from image resolution, and a tested
+        mechanism for a frozen encoder's sensitivity to fine detail: a blur at full resolution gives $+15$ points,
+        with noise augmentation and a codec mismatch ruled out.
   \item Deployment pitfalls quantified: instruction fallback, chunk length, sampling steps and latency at
         batch size~1.
   \item A fully reproducible pipeline on LeRobot \citep{cadene2024lerobot}.
@@ -119,6 +134,14 @@ truncated to its first layers, and a small action expert that cross-attends to t
 pretrained on community datasets of real robot episodes and is meant to be fine-tuned on a target task, by
 default with the vision-language backbone frozen. Its authors also propose asynchronous inference, which
 decouples action prediction from execution.
+
+\paragraph{Frequency sensitivity of vision models.}
+Image classifiers rely on high-frequency image components that are almost imperceptible to
+humans~\citep{wang2020highfrequency}, and common robustness methods shift this balance: Gaussian data augmentation
+and adversarial training improve robustness to high-frequency corruptions but reduce it for low-frequency
+ones~\citep{yin2019fourier}. Both studies concern classifiers trained end to end, mostly convolutional networks. We
+observe a related effect for a frozen vision-transformer encoder used as the input of a robot policy, where it
+affects closed-loop success rather than classification accuracy (\cref{sec:aloha}).
 
 \paragraph{Instruction sensitivity.}
 Language models are known to be sensitive to the exact wording of their prompts, and fine-tuning on a single
@@ -238,8 +261,10 @@ Every headline configuration is trained with three seeds (1000, 2000, 3000), and
 main equal-cost comparison with a fourth (4000); results are reported as mean $\pm$ standard deviation over seeds. For nine comparisons fixed before testing, we compute the difference in success rate with
 a hierarchical paired bootstrap (10{,}000 replicates) that resamples training seeds and, jointly for both
 configurations, the 100 start positions; single models on the same starts are compared with an exact McNemar
-test. $p$-values are corrected with the Holm procedure~\citep{holm1979}. The six ALOHA comparisons form a
-separate family with their own correction, so adding the second task leaves the PushT tests unchanged.
+test. $p$-values are corrected with the Holm procedure~\citep{holm1979}. The nine planned ALOHA comparisons form
+a separate family with their own correction, so adding the second task leaves the PushT tests unchanged; two
+comparisons added after seeing results (the effect of image resolution and the codec test in \cref{sec:aloha}) are
+reported as exploratory, without correction.
 
 \paragraph{Hardware and software.}
 Main runs and all latency measurements use a laptop with an NVIDIA RTX~4060 Laptop GPU (8\,GB), under WSL2.
@@ -404,22 +429,70 @@ significant after correction).
 On PushT the frozen vision encoder was SmolVLA's main limitation. ALOHA's observations are rendered 3D scenes at
 $480\times640$, much closer to the natural images the encoder was pretrained on than PushT's $96\times96$ 2D
 renderings. \Cref{tab:aloha} shows the result over three seeds. Here the frozen default recipe already works: it
-reaches $74\%\pm1$, level with ACT ($75\%\pm5$; difference $-1$ point $[-11,+10]$, $p=0.93$), the policy designed for
+reaches $74\%\pm1$, level with ACT ($75\%\pm5$; difference $-1$ point $[-11,+9]$, $p=0.91$), the policy designed for
 this task, and our ACT runs match the LeRobot reference checkpoint (77\%). Unfreezing the vision encoder, which on
-PushT added 27 points, adds nothing ($76\%\pm1$; $+1$ point $[-8,+11]$, $p=0.80$). At equal training steps Diffusion
-Policy is behind ($62\%\pm3$; frozen SmolVLA $+13$ points $[+3,+23]$, Holm-corrected $p=0.05$), but its 20k steps
-cost only about half as much as a SmolVLA run. \textbf{[TBD: Diffusion Policy at equal cost, 40k and 60k steps of a
-60k-step schedule, $\approx$6{,}100\,s and $\approx$9{,}100\,s: X\% and Y\%; tests A4, A5.]}
+PushT added 27 points, adds nothing ($76\%\pm1$; $+1$ point $[-8,+11]$, $p=0.81$). At equal training steps Diffusion
+Policy is behind ($62\%\pm3$; frozen SmolVLA $+13$ points $[+3,+23]$, $p=0.01$, Holm-corrected $p=0.10$), but its 20k steps
+cost only about half as much as a SmolVLA run. At equal cost it does not catch up, unlike on PushT: trained on a
+60k-step schedule, it reaches $67\%\pm4$ after 40k steps ($\approx$6{,}100\,s, the cost of a frozen SmolVLA run) and
+$65\%\pm11$ after 60k ($\approx$9{,}100\,s, the cost of the unfrozen run). SmolVLA stays ahead, frozen by $7$ points
+$[-3,+18]$ and unfrozen by $11$ points $[-3,+25]$, though neither difference is significant ($p=0.18$ and $0.14$).
 
 The chunk length matters again, this time measured in time rather than steps: executing 8 actions per chunk (0.16\,s
 at 50\,Hz) instead of 40 (0.8\,s) costs SmolVLA 16 points, frozen ($59\%\pm9$ vs.\ $74\%\pm1$; $[+2,+28]$) and
 unfrozen alike ($60\%\pm2$ vs.\ $76\%\pm1$). With 8 actions the policy replans 50 times per episode instead of 10, and
 its successive chunks need not agree; executing the duration that worked on PushT transfers, the step count does not.
 
+\paragraph{Image domain, not resolution.}
 The two tasks differ in more than their images (3D vs.\ 2D, 14 vs.\ 2 action dimensions, 50 vs.\ 206 demonstrations,
-50 vs.\ 10\,Hz), so the comparison does not isolate the image domain. It does show that the frozen-encoder limitation
-found on PushT is not a general property of SmolVLA's recipe: on a task whose images are closer to natural images,
-the frozen recipe matches the task-specific specialist, and adapting the encoder is unnecessary.
+50 vs.\ 10\,Hz). One difference we can remove: we retrain both SmolVLA variants on ALOHA with every image first
+downsampled to $72\times96$ (area averaging, aspect ratio kept), so that SmolVLA's resize to $512\times512$ upscales it
+by the same factor as PushT's $96\times96$ images; the change is applied identically in training and evaluation.
+At PushT's resolution the frozen encoder still suffices: unfreezing it does not help ($82\%\pm1$ vs.\ frozen
+$89\%\pm2$; $-7$ points $[-15,+1]$, $p=0.09$). The frozen-encoder limitation found on PushT is therefore not a matter
+of image size but of what the images show: on rendered 3D scenes closer to the encoder's pretraining data, the frozen
+recipe matches the task-specific specialist, and adapting the encoder is unnecessary.
+
+\paragraph{Why low resolution helps: fine detail, not image size.}
+Unexpectedly, the frozen recipe is better at low resolution than at full resolution ($89\%\pm2$ vs.\ $74\%\pm1$;
+$+15$ points $[+7,+23]$, $p<0.001$; exploratory, \cref{fig:aloha-res}). Three observations narrow down why.
+(i)~The gain comes from training, not from the test images: swapping the resolution between training and evaluation
+hurts in both directions ($49\%\pm4$ and $10\%\pm4$). (ii)~Low resolution loses no task information: a linear probe
+on the frozen image features, cross-validated across demonstrations, predicts the 14 joint positions equally well at
+both resolutions (held-out $R^2=0.88$ and $0.89$; actions $0.85$ and $0.86$). (iii)~At full resolution the frozen
+features are dominated by fine pixel detail: Gaussian pixel noise of $\sigma=0.02$ moves them $1.6\times$ as far as
+0.1\,s of real motion (median cosine distance), at low resolution only $0.2\times$.
+
+This suggests that what helps is removing fine detail, not reducing the image size. We test it directly with a
+Gaussian blur at full resolution, applied identically in training and evaluation, with $\sigma=2.5$\,px chosen before
+the runs so that its half-power frequency matches the Nyquist frequency of $72\times96$. At the feature level the blur
+behaves like the downsampling (noise moves the features $0.3\times$ as far as real motion; probes unchanged, $R^2=0.89$
+and $0.86$). In closed loop it reproduces the full gain while keeping the $480\times640$ pixel grid: $89\%\pm2$
+($87/89/91$; $+15$ points $[+7,+23]$, Holm-corrected $p=0.004$, planned before the runs). Two alternatives do not.
+Pixel-noise augmentation during training ($\sigma=0.02$, also fixed beforehand), the usual remedy for sensitivity to
+small input changes, adds such detail instead of removing it and does not help ($68\%\pm3$; $-7$ points $[-15,+2]$,
+$p=0.13$). A mismatch between the dataset's video codec and the simulator's raw renders is not the cause either: the
+demonstrations are stored as AV1 video, and the codec round trip, invisible in pixels (mean change $0.4/255$), moves
+full-resolution features $0.8\times$ as far as real motion, but applying it to the test images, which removes the
+mismatch, leaves success unchanged ($76\%\pm2$; $+2$ points $[-5,+9]$, $p=0.57$, exploratory). This is in line with
+the finding that vision models rely on high-frequency components humans barely
+perceive~\citep{wang2020highfrequency}. Gaussian augmentation reduces that sensitivity when the encoder is trained
+with it~\citep{yin2019fourier}; with a frozen encoder it cannot, because the encoder cannot learn to suppress the
+noise, so the action expert only sees noisier features. With a frozen encoder
+and 50 demonstrations, the action expert does better when the image features carry only the coarse scene layout;
+since the fine detail varies with the exact rendering but carries no information the probe needs, it is a plausible
+source of the errors that accumulate in closed loop.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\linewidth]{aloha_resolution.pdf}
+  \caption{Frozen SmolVLA on ALOHA transfer cube: success rate for each combination of training and test images
+  (bar: mean of three training seeds; dots: single seeds; 100 episodes each, 40 actions per chunk). $72\times96$
+  images are downsampled from the $480\times640$ renders before SmolVLA's resize to $512\times512$; the blur
+  ($\sigma=2.5$\,px) is applied in training and evaluation; the AV1 round trip uses the dataset's encoder settings;
+  pixel noise ($\sigma=0.02$) is added in training only.}
+  \label{fig:aloha-res}
+\end{figure}
 
 \begin{table}[t]
   \centering
@@ -436,8 +509,8 @@ the frozen recipe matches the task-specific specialist, and adapting the encoder
     ACT                              & 100k & 79 / 70 / 76 & $75\pm5$ & 6{,}700 \\
     ACT, LeRobot reference           & 100k & 77           & 77       & -- \\
     Diffusion Policy                 & 20k  & 61 / 59 / 65 & $62\pm3$ & 3{,}000 \\
-    Diffusion Policy                 & 40k  & TBD          & TBD      & 6{,}100 \\
-    Diffusion Policy                 & 60k  & TBD          & TBD      & 9{,}100 \\
+    Diffusion Policy                 & 40k  & 72 / 64 / 65 & $67\pm4$ & 6{,}100 \\
+    Diffusion Policy                 & 60k  & 77 / 59 / 58 & $65\pm11$ & 9{,}100 \\
     SmolVLA, frozen (default)        & 20k  & 74 / 75 / 74 & $74\pm1$ \;($59\pm9$) & 5{,}500 \\
     SmolVLA, vision encoder unfrozen & 20k  & 75 / 75 / 77 & $\mathbf{76\pm1}$ \;($60\pm2$) & 9{,}600 \\
     \bottomrule
@@ -559,16 +632,28 @@ measurement.
 PushT's observations are $96\times96$ synthetic renderings, upscaled to $512\times512$ for SmolVLA's encoder. They
 are far from the natural images the encoder was pretrained on, so frozen features describe the scene poorly,
 and pixel noise, magnified by the upscaling, moves them further. Adapting the encoder fixes both. On ALOHA, whose
-rendered 3D scenes at $480\times640$ are much closer to natural images, the frozen encoder is sufficient: the
-default recipe matches ACT and unfreezing the encoder brings nothing (\cref{sec:aloha}). Whether to adapt the vision
+rendered 3D scenes are much closer to natural images, the frozen encoder is sufficient: the default recipe matches
+ACT and unfreezing the encoder brings nothing, even when ALOHA's images are reduced to PushT's resolution
+(\cref{sec:aloha}). Whether to adapt the vision
 encoder is therefore a property of the target images rather than of the VLA, and it can be checked cheaply: if the
 frozen recipe plateaus well below a specialist, the encoder is the first thing to unfreeze.
+
+\paragraph{A frozen encoder and fine detail.}
+Keeping the encoder frozen has a second, less obvious cost on ALOHA: its full-resolution features respond more
+strongly to fine pixel detail than to the robot's motion, and an action expert trained on them from 50 demonstrations
+succeeds less often in closed loop. Removing the detail with a blur, in training and at test time, raises success by
+15 points at no cost in task information, compute or resolution; pixel-noise augmentation, the usual remedy for
+input sensitivity, does not. For practitioners who keep a pretrained encoder frozen and have few demonstrations, a
+low-pass filter on the input is a one-line change worth trying first. We expect the size of the effect to depend on
+the images and the encoder; we show it on one task.
 
 \paragraph{Limitations.}
 We study two simulated single-instruction tasks, so the comparison concerns pretraining on narrow tasks, not the
 language-conditioned multi-task generalisation VLAs are built for. ALOHA's images are rendered, not real camera
-images, and the two tasks differ in several ways besides their images, so they do not isolate the image domain; the
-ALOHA experiments cover the main comparison only (no low-data, perturbation, instruction or latency experiments). Both policies use LeRobot's
+images; the low-resolution runs rule out image size as the cause of the difference between the tasks, but the tasks
+still differ in content, action dimension, number of demonstrations and control rate. The ALOHA experiments cover the
+main comparison and the resolution analysis only (no low-data, perturbation, instruction or latency experiments), and
+the blur result rests on one task, one encoder and one filter width. Both policies use LeRobot's
 default hyperparameters without tuning, including the learning rate for the unfrozen SmolVLA variants. Latencies refer to
 one laptop; step-cost ratios were measured on one GPU (the frozen-SmolVLA ratio matched the laptop's, but other
 hardware may differ). The equal-cost differences are not significant with
@@ -582,7 +667,10 @@ We asked when a small pretrained VLA pays off on a single narrow task with a con
 and with limited data it clearly does. With its default frozen recipe, however, it plateaus, and at equal training
 compute a specialist trained from scratch matches it. Adapting only the vision encoder turns SmolVLA into the most
 accurate and most robust policy in our study, at least as good as the specialist at equal compute. Conversely, the
-specialist's apparent inference cost disappears with a standard sampler. Defaults mislead in both directions; a
+specialist's apparent inference cost disappears with a standard sampler. On a second task with rendered 3D scenes,
+the frozen recipe matches the task's specialist, even at PushT's image resolution, so whether to adapt the encoder
+depends on the target images; there, blurring the input in training and evaluation raises the frozen recipe from 74\%
+to 89\%. Defaults mislead in both directions; a
 fair comparison has to tune how each method is fine-tuned and run, and has to state what is held equal.
 
 \paragraph{Acknowledgements.}

@@ -14,11 +14,13 @@ Every evaluation uses the same 100 start positions (environment seeds 1000-1099)
     results are unchanged. A1-A3 and A6 follow the experiment design (frozen vs. unfrozen as the main question,
     40 actions per chunk as the main setting); they were written down after the first seed's results and
     before the remaining seeds. A4-A5 (equal cost) were added before the 60k-step Diffusion Policy results, A7 (low resolution) before
-    the low-resolution runs.
+    the low-resolution runs, A9 (noise augmentation) before the noise-augmented runs, A11 (blur) before the blurred runs.
+  - ALOHA exploratory comparisons (A8, A10): no correction; holm column repeats the raw p-value.
 """
 
 import csv
 import json
+import zlib
 from math import comb
 from pathlib import Path
 
@@ -108,13 +110,25 @@ ALOHA_COMPARISONS = [  # name, A runs, B runs (A - B); seeds 1000-3000
     # Added before its results: images degraded to PushT's resolution (72x96) on the same task and demonstrations
     ("A7 ALOHA low resolution: SmolVLA vision encoder unfrozen vs frozen",
      seeds("aloha_visionftlr", AL, (1000, 2000, 3000)), seeds("aloha_frozenlr", AL, (1000, 2000, 3000))),
-    # Added after seeing the results (exploratory): frozen SmolVLA scored higher at low than at full resolution
-    ("A8 ALOHA resolution: SmolVLA frozen, 72x96 vs 480x640 images (exploratory)",
-     seeds("aloha_frozenlr", AL, (1000, 2000, 3000)), seeds("aloha_frozen", AL, (1000, 2000, 3000))),
     # Added before its results (after inference-time and codec explanations were ruled out): does pixel-noise
     # augmentation at 480x640 give the low-res gain while keeping full resolution?
     ("A9 ALOHA noise augmentation: SmolVLA frozen 480x640, noise sigma 0.02 vs none",
      seeds("aloha_frozennoise", AL, (1000, 2000, 3000)), seeds("aloha_frozen", AL, (1000, 2000, 3000))),
+    # Added before its results (after the blur feature analysis): does removing fine detail at 480x640, in training
+    # and evaluation, give the low-resolution gain?
+    ("A11 ALOHA blur: SmolVLA frozen 480x640, Gaussian blur sigma 2.5 px vs none",
+     seeds("aloha_frozenblur", AL, (1000, 2000, 3000)), seeds("aloha_frozen", AL, (1000, 2000, 3000))),
+]
+
+# Exploratory (reported without multiple-comparison correction, outside the Holm family): A8 was added after seeing
+# that frozen SmolVLA scored higher at low than at full resolution; A10 tests one explanation of it (the dataset's
+# video codec vs. the simulator's raw renders) on the unchanged 480x640 checkpoints.
+ALOHA_EXPLORATORY = [
+    ("A8 ALOHA resolution: SmolVLA frozen, 72x96 vs 480x640 images (exploratory)",
+     seeds("aloha_frozenlr", AL, (1000, 2000, 3000)), seeds("aloha_frozen", AL, (1000, 2000, 3000))),
+    ("A10 ALOHA codec: SmolVLA frozen 480x640, test images AV1 round-tripped vs raw (exploratory)",
+     seeds("aloha_frozen", "020000_a40_testcodec_n100", (1000, 2000, 3000)),
+     seeds("aloha_frozen", AL, (1000, 2000, 3000))),
 ]
 
 
@@ -129,11 +143,15 @@ def holm(rows):
 def main():
     rows = []
     for family, comparisons in (("PushT", COMPARISONS), ("ALOHA", ALOHA_COMPARISONS)):
-        fam = run_family(comparisons)
+        fam = run_family(comparisons, own_seed=family == "ALOHA")
         holm(fam)
         for r in fam:
             r["family"] = family
         rows += fam
+    for r in run_family(ALOHA_EXPLORATORY, own_seed=True):
+        r["family"] = "ALOHA exploratory (uncorrected)"
+        r["p_holm"] = r["p"]
+        rows.append(r)
     for r in rows:
         r["p"], r["p_holm"] = f"{r['p']:.4f}", f"{r['p_holm']:.4f}"
     with open("results/stats.csv", "w", newline="") as f:
@@ -145,9 +163,14 @@ def main():
               f"p={r['p']} holm={r['p_holm']}  seeds {r['n_seeds_a']}v{r['n_seeds_b']}  {r['method']} {r['note']}")
 
 
-def run_family(comparisons):
+def run_family(comparisons, own_seed=False):
+    """own_seed: each comparison gets its own random stream, seeded from its name, so adding a comparison does not
+    change the others (used for ALOHA; the PushT family keeps the shared stream its published numbers came from)."""
+    global rng
     rows = []
     for name, ra, rb in comparisons:
+        if own_seed:
+            rng = np.random.default_rng(zlib.crc32(name.split()[0].encode()))
         a, b = group(ra), group(rb)
         if a is None or b is None:
             print(f"skip (missing runs): {name}")

@@ -26,7 +26,7 @@ NAME = re.compile(
 
 
 ALOHA_NAME = re.compile(
-    r"^aloha_(?P<policy>act|dp60k|dp|frozenlr|frozennoise|visionftlr|frozen|visionft)_(?:(?P<official>official)|s(?P<seed>\d+)_(?P<step>\d{6})"
+    r"^aloha_(?P<policy>act|dp60k|dp|frozenlr|frozennoise|frozenblur|visionftlr|frozen|visionft)_(?:(?P<official>official)|s(?P<seed>\d+)_(?P<step>\d{6})"
     r"(?:_a(?P<actions>\d+))?(?:_test(?P<test>lr|full|codec))?)_n\d+$"
 )
 
@@ -42,7 +42,8 @@ def parse_aloha(name):
         "training": "pretrained (lerobot/act_aloha_sim_transfer_cube_human)" if official
         else "vision encoder unfrozen, rest of VLM frozen" if g["policy"].startswith("visionft")
         else "pixel-noise augmentation (sigma 0.02)" if g["policy"] == "frozennoise" else "standard",
-        "image": "downsampled to 72x96 (PushT resolution)" if g["policy"].endswith("lr") else "480x640",
+        "image": "downsampled to 72x96 (PushT resolution)" if g["policy"].endswith("lr")
+        else "480x640, Gaussian blur sigma 2.5 px" if g["policy"] == "frozenblur" else "480x640",
         "test_image": "downsampled to 72x96 (PushT resolution)" if g["test"] == "lr"
         else "480x640" if g["test"] == "full"
         else "AV1 round trip like the dataset videos, then as training" if g["test"] == "codec"

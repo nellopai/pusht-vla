@@ -28,14 +28,29 @@ from lerobot.policies.common.vla_utils import resize_with_pad
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
 
 LOW_RES = (72, 96)  # as scripts/lowres_patch.py
+BLUR_SIGMA = 2.5  # px at 480x640: half-power at the Nyquist frequency of 72x96 (downsampling factor ~6.7)
+KEYS = {"full": "full_res_480x640", "low": "low_res_72x96", "blur": "blur_sigma2.5_480x640"}
 GAP = 5  # frames between "real change" pairs: 0.1 s at 50 Hz
 ALPHAS = [10.0 ** k for k in range(-7, 3)]  # features are unit-normalised, so small alphas
 
 
+def gaussian_blur(img, sigma=BLUR_SIGMA):
+    """Separable Gaussian blur of [B, C, H, W], reflect padding; keeps the 480x640 pixel grid."""
+    r = int(4 * sigma)
+    x = torch.arange(-r, r + 1, device=img.device, dtype=img.dtype)
+    k = torch.exp(-x**2 / (2 * sigma**2))
+    k = (k / k.sum()).view(1, 1, 1, -1).repeat(img.shape[1], 1, 1, 1)
+    img = F.conv2d(F.pad(img, (r, r, 0, 0), mode="reflect"), k, groups=img.shape[1])
+    return F.conv2d(F.pad(img, (0, 0, r, r), mode="reflect"), k.transpose(2, 3), groups=img.shape[1])
+
+
 def preprocess(img, low_res):
     """img: [B, 3, 480, 640] in [0, 1] -> SigLIP input, exactly as SmolVLA's prepare_images (plus the low-res patch)."""
-    if low_res:
+    mode = {True: "low", False: "full"}.get(low_res, low_res)  # bool kept for codec_features_aloha.py
+    if mode == "low":
         img = F.interpolate(img, size=LOW_RES, mode="area")
+    elif mode == "blur":
+        img = gaussian_blur(img)
     img = resize_with_pad(img, 512, 512, pad_value=0)
     return img * 2.0 - 1.0
 
@@ -98,6 +113,7 @@ def main():
     p.add_argument("--every", type=int, default=10, help="use every n-th frame of each episode as an anchor")
     p.add_argument("--batch", type=int, default=32)
     p.add_argument("--out", default="results/encoder_features_aloha.json")
+    p.add_argument("--modes", default="full,low", help="comma-separated: full, low, blur")
     args = p.parse_args()
 
     torch.manual_seed(0)
@@ -125,8 +141,9 @@ def main():
         return vlm.embed_image(preprocess(img, low_res)).float()
 
     names = ["anchor", "shift", "noise", "later", "other"]
-    feats = {lr: {n: [] for n in names} for lr in (False, True)}
-    dists = {lr: {n: [] for n in names[1:]} for lr in (False, True)}
+    modes = args.modes.split(",")
+    feats = {lr: {n: [] for n in names} for lr in modes}
+    dists = {lr: {n: [] for n in names[1:]} for lr in modes}
     states, actions = [], []
     for b in range(0, len(anchors), args.batch):
         idx = anchors[b : b + args.batch]
@@ -136,7 +153,7 @@ def main():
         states.append(torch.stack([it["observation.state"] for it in items]).numpy())
         actions.append(torch.stack([it["action"] for it in items]).numpy())
         variants = {"anchor": img, "shift": shift(img), "noise": noise(img, seed=b), "later": later, "other": other}
-        for lr in (False, True):
+        for lr in modes:
             f = {n: embed(v, lr) for n, v in variants.items()}
             feats[lr]["anchor"].append(f["anchor"].flatten(1).cpu().numpy())
             for n in names[1:]:
@@ -146,8 +163,8 @@ def main():
     y_state, y_action = np.concatenate(states), np.concatenate(actions)
     episodes = ep[anchors]
     result = {"n_anchors": len(anchors), "n_episodes": len(ep_len), "gap_frames": GAP, "policy": args.policy}
-    for lr in (False, True):
-        key = "low_res_72x96" if lr else "full_res_480x640"
+    for lr in modes:
+        key = KEYS[lr]
         d = {n: np.concatenate(v) for n, v in dists[lr].items()}
         X = np.concatenate(feats[lr]["anchor"]).astype(np.float64)
         X /= np.linalg.norm(X, axis=1, keepdims=True)  # cosine geometry, as the distances
