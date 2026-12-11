@@ -9,9 +9,9 @@ Second task: ALOHA transfer cube. Two robot arms hand a cube over (3D MuJoCo sim
 **Hardware:** NVIDIA RTX 4060 Laptop GPU (8 GB), WSL2 / Ubuntu 24.04; extra seeds, unfrozen SmolVLA and ALOHA on an
 NVIDIA GPU with 48 GB.
 **Library:** [Hugging Face LeRobot](https://huggingface.co/docs/lerobot)
-**Paper:** *When Does a Small VLA Pay Off? A Controlled Study of SmolVLA and Diffusion Policy on PushT*,
-[arXiv:2612.05650](https://arxiv.org/abs/2612.05650). The [PDF in this repo](paper/main.pdf) is the updated version
-with the second task (ALOHA).
+**Paper:** *When Does a Small VLA Pay Off? A Controlled Study of SmolVLA, Diffusion Policy and ACT on PushT and
+ALOHA*, [arXiv:2612.05650](https://arxiv.org/abs/2612.05650) (v2; v1 covered PushT only). PDF in this repo:
+[paper/main.pdf](paper/main.pdf).
 
 ## Key findings
 
