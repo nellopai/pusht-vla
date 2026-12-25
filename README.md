@@ -13,6 +13,8 @@ NVIDIA GPU with 48 GB.
 ALOHA*, [arXiv:2612.05650](https://arxiv.org/abs/2612.05650) (v2; v1 covered PushT only). PDF in this repo:
 [paper/main.pdf](paper/main.pdf).
 
+![Same SmolVLA model, same PushT start: left, with the training instruction it pushes the T onto the target in 8.6 s; right, with the instruction "PushT-v0" it fails](media/instruction_side_by_side.gif)
+
 ## Key findings
 
 A small pretrained VLA (SmolVLA, 450M) against a classic imitation-learning policy (Diffusion Policy,
