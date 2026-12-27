@@ -17,9 +17,9 @@ EVAL_DIR = Path("outputs/eval")
 OUT = Path("results")
 (OUT / "runs").mkdir(parents=True, exist_ok=True)
 
-DEMOS = {"full": 206, "full80k": 206, "full140k": 206, "full40k": 206, "pretrained": 206, "promptaug": 206, "subsetA": 21, "subsetB": 21, "subsetH": 103, "fullft": 206, "vlmft": 206, "visionft": 206, "visionftH": 103, "visionftA": 21}
+DEMOS = {"full": 206, "full80k": 206, "full140k": 206, "full40k": 206, "pretrained": 206, "promptaug": 206, "subsetA": 21, "subsetB": 21, "subsetH": 103, "fullft": 206, "vlmft": 206, "visionft": 206, "visionftH": 103, "visionftA": 21, "blur": 206, "blur40k": 206}
 NAME = re.compile(
-    r"^(?P<policy>dp|smolvla)_(?P<data>pretrained|full80k|full140k|full40k|fullft|vlmft|visionftH|visionftA|visionft|full|promptaug|subset[ABH])"
+    r"^(?P<policy>dp|smolvla|act)_(?P<data>pretrained|full80k|full140k|full40k|fullft|vlmft|visionftH|visionftA|visionft|blur40k|blur|full|promptaug|subset[ABH])"
     r"(?:_s(?P<seed>\d+))?(?:_(?P<step>\d{6}))?(?:_a(?P<actions>\d+))?"
     r"(?:_task-(?P<task>\w+))?(?:_flow(?P<flow>\d+))?(?:_(?P<sampler>ddpm|ddim)(?P<nsteps>\d+))?(?:_perturb-(?P<perturb>\w+))?_n\d+$"
 )
@@ -72,9 +72,9 @@ def parse(name):
     pretrained = g["data"] == "pretrained"
     return {
         "task": "PushT",
-        "image": "96x96",
+        "image": "96x96, Gaussian blur sigma 0.375 px" if g["data"].startswith("blur") else "96x96",
         "test_image": "same as training",
-        "policy": "Diffusion Policy" if g["policy"] == "dp" else "SmolVLA",
+        "policy": {"dp": "Diffusion Policy", "act": "ACT"}.get(g["policy"], "SmolVLA"),
         "training": "pretrained (lerobot/diffusion_pusht)" if pretrained
         else "instruction augmentation" if g["data"] == "promptaug"
         else "full fine-tuning (vision encoder and VLM unfrozen)" if g["data"] == "fullft"
@@ -83,13 +83,14 @@ def parse(name):
         "demos": DEMOS[g["data"]],
         "subset": g["data"] if g["data"].startswith("subset") else
         {"visionftH": "subsetH", "visionftA": "subsetA"}.get(g["data"], "all"),
-        "planned_steps": 200000 if pretrained else {"full80k": 80000, "full140k": 140000, "full40k": 40000}.get(g["data"], 20000),
+        "planned_steps": 200000 if pretrained or g["policy"] == "act"
+        else {"full80k": 80000, "full140k": 140000, "full40k": 40000, "blur40k": 40000}.get(g["data"], 20000),
         "checkpoint_step": 200000 if pretrained else int(g["step"]),
         "seed": int(g["seed"]) if g["seed"] else "",
         "actions_per_chunk": int(g["actions"]) if g["actions"] else 8,
         "flow_steps": (int(g["flow"]) if g["flow"] else 10) if g["policy"] == "smolvla" else "",
         "dp_sampler": (f"{g['sampler'].upper()} {g['nsteps']}" if g["sampler"] else "DDPM 100") if g["policy"] == "dp" else "",
-        "test_instruction": "n/a" if g["policy"] == "dp" else (g["task"] or "training sentence"),
+        "test_instruction": "n/a" if g["policy"] in ("dp", "act") else (g["task"] or "training sentence"),
         "perturbation": g["perturb"] or "none",
     }
 
@@ -104,7 +105,7 @@ for run in sorted(EVAL_DIR.glob("*_n100")):
     metrics = info["per_task"][0]["metrics"]
     task_file = run / "task_descriptions.json"
     task = next(iter(json.loads(task_file.read_text()).values())) if task_file.exists() else None
-    if run.name.startswith(("dp_", "aloha_act", "aloha_dp")):
+    if run.name.startswith(("dp_", "act_", "aloha_act", "aloha_dp")):
         task = "n/a (no language input)"
     lo, hi = overall["pc_success_ci95"]
     rows.append({
@@ -125,7 +126,10 @@ for run in sorted(EVAL_DIR.glob("*_n100")):
     }, indent=2))
 
 with open(OUT / "summary.csv", "w", newline="") as f:
-    writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+    fields = ["run", "task", "policy", "training", "image", "test_image", "demos", "subset", "planned_steps",
+              "checkpoint_step", "seed", "actions_per_chunk", "flow_steps", "dp_sampler", "test_instruction",
+              "perturbation", "n_episodes", "success_pct", "ci95_low", "ci95_high", "avg_max_reward", "instruction"]
+    writer = csv.DictWriter(f, fieldnames=fields)
     writer.writeheader()
     writer.writerows(rows)
 for r in rows:

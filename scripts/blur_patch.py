@@ -7,14 +7,19 @@ results/encoder_features_aloha_blur.json). This patch tests whether removing fin
 pixel grid, gives the gain. sigma = 2.5 px puts the filter's half-power point at the Nyquist frequency of 72x96
 (downsampling factor ~6.7); fixed before the runs. Applied in SmolVLA's image preprocessing, identically in
 training and evaluation, before the usual resize-with-padding to 512x512.
+
+PushT (env BLUR_SIGMA=0.375): the same rule scaled to PushT's 96x96 images (2.5 px x 96/640). PushT is already at
+the resolution the ALOHA filter keeps, so the predicted result, fixed before the runs, is no change.
 """
+
+import os
 
 import torch
 import torch.nn.functional as F
 
 from lerobot.policies.smolvla import modeling_smolvla
 
-SIGMA = 2.5
+SIGMA = float(os.environ.get("BLUR_SIGMA", "2.5"))
 
 
 def gaussian_blur(img, sigma=SIGMA):

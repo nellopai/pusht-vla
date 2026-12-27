@@ -69,11 +69,18 @@ policy, up to 3 training seeds.
    **Blurring the 480×640 input (σ = 2.5 px, in training and evaluation) gives the same 89% ± 2** (+15 points,
    significant after correction, planned before the runs). Pixel-noise augmentation does not help (68% ± 3), and
    a mismatch between the dataset's video codec and the simulator's raw frames is ruled out (76% with matched
-   compression).
+   compression). The same blur rule scaled to PushT's 96×96 images changes nothing there (44% ± 2 vs. 42% ± 3 at
+   20k, 47% ± 6 vs. 45% ± 6 at 40k; predicted before the runs): blur helps only where there is fine detail to remove.
+
+8. **Each task's specialist is weak on the other task.** ACT, built for ALOHA and level with the best policies there
+   without blur (75% ± 5), is the weakest policy on PushT: 4% ± 6 at equal steps and 33% ± 8 at equal cost (200k
+   steps), against Diffusion Policy's 60% ± 7 (+27 points, significant). Like Diffusion Policy it is still improving
+   (21% at 100k steps). Executing its default 100-action chunk open-loop fails on PushT (0-2%); it works only with
+   re-planning after 8 actions. All runs use LeRobot's default ACT recipe, tuned for ALOHA, not for PushT.
 
 ![Frozen SmolVLA on ALOHA: training vs. test image resolution](results/figures/aloha_resolution.png)
 
-![Success vs. training cost for the four policies](results/figures/equal_cost.png)
+![Success vs. training cost for the five policies](results/figures/equal_cost.png)
 
 
 ## Evaluation protocol
@@ -116,6 +123,10 @@ seeds where there are several (number of seeds in brackets); a single run's 95% 
 | SmolVLA, vision encoder unfrozen only | 20k steps | **68% ± 5** (4) | 0.92 |
 | Diffusion Policy, from scratch | 140k steps (equal cost to vision-only SmolVLA) | 60% ± 7 (4) | 0.94 |
 | SmolVLA, frozen | 40k steps (equal cost) | 45% ± 6 (3) | 0.89 |
+| ACT, from scratch (8 of 100 actions executed) | 20k steps | 4% ± 6 (3) | 0.44 |
+| ACT, from scratch (8 of 100 actions executed) | 200k steps (equal cost, ≈150k DP-step equivalents) | 33% ± 8 (3) | 0.72 |
+| SmolVLA, frozen, images blurred (σ = 0.375 px) | 20k steps | 44% ± 2 (3) | 0.88 |
+| SmolVLA, frozen, images blurred (σ = 0.375 px) | 40k steps (equal cost) | 47% ± 6 (3) | 0.88 |
 | Diffusion Policy, pretrained `lerobot/diffusion_pusht` | 200k steps × batch 64 | 63% (1) | 0.93 |
 
 **Data scaling, same budget (20k steps, batch 32)**
@@ -147,6 +158,17 @@ unfrozen vs. default SmolVLA (+22), robustness to noise (DP +48). Not significan
 time on the laptop (DP +15), equal cost ~140k (vision-only SmolVLA vs. DP +8, 4 seeds each; DP vs. frozen SmolVLA +15) and
 held-out instructions (+7). DDIM 10 vs. DDPM 100: no detectable difference (−2 points
 [−14, +10]).
+
+**ACT and blur on PushT** (added to fill the main table; ACT and blur were first run on ALOHA only). ACT: LeRobot's
+default recipe (chunk 100, constant learning rate 1e-5), batch 32, 200k steps; one ACT step costs 0.76× a Diffusion
+Policy step (0.055 vs. 0.072 s alone on the 48 GB GPU), so 200k steps ≈ 150k equivalents. Evaluated with 8 executed
+actions per chunk like the other PushT policies: 4% ± 6 at 20k, 21% ± 6 at 100k, 33% ± 8 at 200k (3 seeds). With all
+100 actions executed (ACT's default; 10 s open-loop at 10 Hz) it fails at every checkpoint (0-2%). Blur: frozen
+SmolVLA with ALOHA's blur rule scaled to 96×96 (σ = 2.5 px × 96/640 = 0.375 px), in training and evaluation;
+prediction fixed before the runs: no change, since PushT images are already at the resolution the ALOHA filter keeps.
+Tests (own family, Holm-corrected for 4 comparisons; earlier results unchanged): DP 140k vs. ACT 200k **+27 points
+[+14, +39], p < 0.001**; ACT vs. DP at 20k −6 [−14, +3], n.s.; blur vs. none +1 [−9, +12] at 20k and +2 [−10, +15] at
+40k, both p > 0.7 (Holm p = 1). Exploratory: ACT 8 vs. 100 executed actions +31 [+22, +42].
 
 **Latency per action chunk** (batch size 1; laptop RTX 4060 GPU, or CPU limited to 4 threads; one run, all settings)
 
@@ -193,3 +215,4 @@ seeing results and are reported as exploratory.
 | 5 | Latency on GPU and CPU (incl. flow-matching steps), robustness to a visual perturbation | done ([notes](notes/05-latency.md)) |
 | 6 | Write-up: technical report | done ([paper/](paper/), [arXiv](https://arxiv.org/abs/2612.05650)) |
 | 7 | Second task: ALOHA transfer cube (ACT, Diffusion Policy, SmolVLA); image resolution, blur, codec and noise analysis | done |
+| 8 | Complete the grid: ACT and blurred frozen SmolVLA on PushT (3 seeds each) | done |

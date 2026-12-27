@@ -16,7 +16,8 @@ ALOHA*, [arXiv:2612.05650](https://arxiv.org/abs/2612.05650) (v2; v1 covered Pus
 
 - **Who wins depends on what you hold equal, and on whether SmolVLA's vision encoder is adapted.** At equal
   training steps SmolVLA wins clearly on PushT (42% vs. 10%). At equal training cost it is SmolVLA with the vision
-  encoder unfrozen 68%, Diffusion Policy 60%, SmolVLA with its default frozen recipe 45% (gaps not significant).
+  encoder unfrozen 68%, Diffusion Policy 60%, SmolVLA with its default frozen recipe 45% (gaps not significant), and
+  ACT 33%: the policy built for ALOHA, level with the best there, is the weakest on PushT.
 - **Pretraining needs a minimum of data.** From ~100 demos SmolVLA pulls ahead (33% vs. 12%); with 21 demos every
   variant fails (2-4%).
 - **An uninformative instruction is load-bearing.** Every PushT demo has the same sentence, yet SmolVLA drops from
@@ -24,7 +25,8 @@ ALOHA*, [arXiv:2612.05650](https://arxiv.org/abs/2612.05650) (v2; v1 covered Pus
 - **Whether the frozen vision encoder suffices depends on the images, not on the VLA.** On PushT's 96×96 synthetic
   images it is the bottleneck (and collapses under pixel noise: 0-2%). On ALOHA's rendered 3D scenes the frozen
   recipe already matches ACT (74% vs. 75%), and **blurring the input gives +15 points (89%)**: at full resolution the
-  frozen features react more to faint pixel noise than to the robot's motion.
+  frozen features react more to faint pixel noise than to the robot's motion. The same blur rule on PushT changes
+  nothing (44% vs. 42%, as predicted): there is no fine detail to remove.
 
 Also in [RESULTS.md](RESULTS.md): inference settings (chunk length, sampler steps), latency on laptop GPU and CPU
 (only Diffusion Policy with DDIM runs in real time on 4 CPU threads), robustness to dark and noisy images.
@@ -37,17 +39,19 @@ over training seeds (number in brackets).
 | Policy | PushT, equal steps (20k) | PushT, equal cost (~140k DP steps) | ALOHA transfer cube |
 |---|---|---|---|
 | Diffusion Policy, from scratch | 10 ± 4 (3) | 60 ± 7 (4) | 67 ± 4 (3) |
-| ACT, from scratch | – | – | 75 ± 5 (3) |
+| ACT, from scratch | 4 ± 6 (3) | 33 ± 8 (3) | 75 ± 5 (3) |
 | SmolVLA, frozen (default recipe) | 42 ± 3 (3) | 45 ± 6 (3) | 74 ± 1 (3) |
 | SmolVLA, vision encoder unfrozen | **68 ± 5** (4) | **68 ± 5** (4) | 76 ± 1 (3) |
-| SmolVLA, frozen, input blurred (σ = 2.5 px) | – | – | **89 ± 2** (3) |
+| SmolVLA, frozen, input blurred | 44 ± 2 (3) | 47 ± 6 (3) | **89 ± 2** (3) |
 
 Equal cost: one SmolVLA step costs 3.8× a Diffusion Policy step (6.7× with the vision encoder unfrozen), so the
-column compares Diffusion Policy at 140k steps, frozen SmolVLA at 40k and unfrozen SmolVLA at 20k. ALOHA: SmolVLA
-20k steps, ACT 100k, Diffusion Policy 40k (about the same training time). Significance tests, data scaling,
+column compares Diffusion Policy at 140k steps, frozen SmolVLA at 40k, unfrozen SmolVLA at 20k and ACT at 200k (one
+ACT step costs 0.76×; ACT executes 8 of its 100 predicted actions, like the other PushT policies). ALOHA: SmolVLA
+20k steps, ACT 100k, Diffusion Policy 40k (about the same training time). Blur: Gaussian, in training and
+evaluation, σ = 2.5 px at ALOHA's 480×640 and the same rule scaled to PushT's 96×96 (0.375 px). Significance tests, data scaling,
 instruction tests, latency and all ablations: **[RESULTS.md](RESULTS.md)**.
 
-![Success vs. training cost for the four policies](results/figures/equal_cost.png)
+![Success vs. training cost for the five policies](results/figures/equal_cost.png)
 
 Follow-up: [vla-listen](https://github.com/nellopai/vla-listen) tests whether SmolVLA understands its instruction
 when the instruction actually matters (LIBERO-Goal).
@@ -66,7 +70,7 @@ demonstrations, 480×640 top camera, 14 joints, 50 Hz.
 | Policy | Type | Parameters | Pretrained |
 |---|---|---|---|
 | Diffusion Policy (ResNet-18 + 1D temporal U-Net, 100 DDPM steps) | classic imitation learning | 263M | no |
-| ACT (ResNet-18 + transformer, action chunks; ALOHA only) | classic imitation learning | 52M | no |
+| ACT (ResNet-18 + transformer, chunks of 100 actions) | classic imitation learning | 52M | no |
 | SmolVLA (`lerobot/smolvla_base`) | VLA: vision-language backbone + action expert (flow matching, 10 steps); default recipe trains only the action expert | 450M | yes, fine-tuned |
 
 **Hardware:** NVIDIA RTX 4060 Laptop GPU (8 GB), WSL2 / Ubuntu 24.04; extra seeds, unfrozen SmolVLA and ALOHA on an
@@ -107,6 +111,10 @@ python scripts/collect_results.py    # results/summary.csv
 python scripts/make_plots.py         # results/figures/
 python scripts/stats.py              # significance tests: results/stats.csv
 python scripts/latency.py            # step 5: results/latency.json (laptop on AC power)
+
+# ACT and blurred frozen SmolVLA on PushT (48 GB GPU), training and evaluations, 3 seeds each
+bash scripts/run_pusht_act.sh 0 1000           # ACT, 200k steps; evaluated at 20k/100k/200k
+bash scripts/run_pusht_blur.sh 0 1000 20k      # blur sigma 0.375 px; also 40k (equal cost)
 
 # step 7: ALOHA transfer cube (48 GB GPU), 3 seeds each (--seed=1000/2000/3000)
 bash scripts/train_act_aloha.sh aloha_act_s1000 --seed=1000
@@ -156,6 +164,7 @@ scripts/                  everything that runs, by step:
   collect_results.py        gather evaluations into results/summary.csv
   make_plots.py             figures in results/figures/ (incl. the equal-cost figure)
   stats.py                  significance tests for the planned comparisons
+  train_act_pusht.sh, run_pusht_act.sh, run_pusht_blur.sh   ACT and blurred frozen SmolVLA on PushT
   train_*_aloha.sh          7: ACT, Diffusion Policy and SmolVLA on ALOHA transfer cube
   run_aloha_*.sh            7: ALOHA evaluations, resolution swap, codec test, noise augmentation
   lowres_patch.py, blur_patch.py, codec_patch.py, noise_patch.py   7: image changes for the resolution analysis
@@ -171,7 +180,8 @@ outputs/                  plots, training runs, checkpoints and raw eval output 
 - Two simulated tasks with small datasets (206 and 50 demonstrations). PushT has a single fixed instruction and
   ALOHA none that matters, so neither tests what VLAs are built for (language-conditioned, multi-task
   generalisation); the comparison is about pretraining on narrow tasks.
-- One VLA and two baselines, all with LeRobot's default hyperparameters (no tuning for any of them).
+- One VLA and two baselines, all with LeRobot's default hyperparameters (no tuning for any of them). ACT's defaults
+  were tuned for ALOHA; on PushT only the number of executed actions was changed (8, as for the other policies).
 - "Equal time" and "equal cost" depend on the hardware (step-cost ratios measured on one GPU each). Unfrozen
   SmolVLA needs more memory than the 8 GB laptop GPU (vision encoder only: 14.8 GiB at batch 32). Unfreezing only
   the language/fusion layers has one seed.

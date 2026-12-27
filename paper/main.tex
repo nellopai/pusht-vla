@@ -47,7 +47,9 @@ Diffusion Policy's apparent inference cost disappears with a 10-step DDIM sample
 laptop GPU). On a second task with rendered 3D scenes (ALOHA transfer cube), the frozen recipe matches the
 task-specific ACT, even when the images are reduced to PushT's resolution, so whether to adapt the encoder depends on
 the target images rather than on the VLA. There, simply blurring the input in training and evaluation raises the
-frozen recipe from 74\% to 89\%: its full-resolution features are dominated by fine pixel detail. We release code,
+frozen recipe from 74\% to 89\%: its full-resolution features are dominated by fine pixel detail. Neither result
+transfers back: the same blur rule has no effect on PushT's low-resolution images, and ACT, level with the best
+policies on ALOHA, is the weakest on PushT (33\% at equal compute vs.\ 60\% for Diffusion Policy). We release code,
 configurations and per-episode results.
 \end{abstract}
 
@@ -66,7 +68,8 @@ We study this question mainly on PushT, the narrow, single-instruction task on w
 Policy~\citep{chi2023diffusionpolicy} was introduced. This is the setting where a specialist should be strongest,
 which makes it a useful lower bound on the value of VLA pretraining. We compare SmolVLA with Diffusion Policy
 under controlled budgets: equal training steps, equal training cost and equal data, with three training seeds,
-shared evaluation start positions and paired significance tests. We then repeat the main comparison on a second
+shared evaluation start positions and paired significance tests; ACT~\citep{zhao2023act} serves as a second
+specialist. We then repeat the main comparison on a second
 task with very different images, the ALOHA transfer cube~\citep{zhao2023act} (rendered 3D scenes, two arms), against
 Diffusion Policy and ACT, the specialist designed for it, to test which of the PushT findings depend on the images.
 
@@ -81,20 +84,23 @@ changes: the frozen recipe already matches ACT and adapting the encoder brings n
 reduced to PushT's resolution, so whether to adapt the encoder depends on what the images show, not on their size.
 There, the frozen recipe even improves from 74\% to 89\% success when its input is blurred in training and evaluation:
 its full-resolution features are dominated by fine pixel detail, and removing it helps, while pixel-noise
-augmentation and a codec mismatch do not explain the gain. For readers from computer vision, the central findings
+augmentation and a codec mismatch do not explain the gain. Neither specialists nor the blur carry over between the
+tasks: ACT, level with the best policies on ALOHA, is the weakest on PushT, and the blur rule scaled to PushT's
+images changes nothing there. For readers from computer vision, the central findings
 are about transfer: a frozen vision encoder pretrained on natural images serves small synthetic renderings poorly
 and must be adapted, serves rendered 3D scenes well, and even there profits from a simple low-pass filter on its
 input.
 
 \paragraph{Contributions.}
 \begin{enumerate}
-  \item A controlled comparison of a small VLA and a specialist under equal steps, equal training cost and equal data,
+  \item A controlled comparison of a small VLA and two specialists under equal steps, equal training cost and equal data,
         with three seeds, shared evaluation starts and paired tests.
   \item An attribution of SmolVLA's limits on PushT to its frozen vision encoder, for success and
         robustness.
   \item A second task (ALOHA transfer cube) that separates the image domain from image resolution, and a tested
         mechanism for a frozen encoder's sensitivity to fine detail: a blur at full resolution gives $+15$ points,
-        with noise augmentation and a codec mismatch ruled out.
+        with noise augmentation and a codec mismatch ruled out; on PushT, whose images lack such detail, the same
+        rule has no effect.
   \item Deployment pitfalls quantified: instruction fallback, chunk length, sampling steps and latency at
         batch size~1.
   \item A fully reproducible pipeline on LeRobot \citep{cadene2024lerobot}.
@@ -209,6 +215,12 @@ action expert is trained (about 100M trainable parameters); we additionally trai
 model unfrozen (306M), the vision encoder unfrozen (186M) and everything unfrozen (393M). Unless stated otherwise,
 SmolVLA executes 8 actions per chunk, like Diffusion Policy.
 
+\emph{ACT}~\citep{zhao2023act} (52M parameters), the policy introduced with the ALOHA task (described below), encodes
+the image with an ImageNet-pretrained ResNet-18 and predicts a chunk of 100 actions with a transformer
+encoder-decoder, trained as a conditional VAE. We use LeRobot's default configuration, tuned for ALOHA, and change
+only the number of executed actions on PushT: 8, like the other policies, instead of all 100 (10\,s open loop at
+10\,Hz), which we report as an ablation.
+
 \begin{figure}[t]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/architecture.tex}}
@@ -225,7 +237,8 @@ cosine schedule with 500 warm-up steps for Diffusion Policy; AdamW with learning
 and cosine decay to $2.5\times10^{-6}$ for SmolVLA. The standard budget is 20k steps. For the equal-cost
 comparisons we train Diffusion Policy for 80k and 140k steps and frozen SmolVLA for 40k steps. The learning rate
 always decays over the planned run length, so we compare whole runs, never checkpoints taken from schedules of
-different length.
+different length. ACT uses AdamW with a constant learning rate of $10^{-5}$ (LeRobot default); we train it for 200k
+steps, and since its learning rate does not decay, its 20k-step checkpoint is the equal-steps result.
 
 \paragraph{Second task: ALOHA transfer cube.}
 To test whether the findings depend on PushT's images, we repeat the main comparison on the ALOHA transfer-cube
@@ -264,7 +277,9 @@ configurations, the 100 start positions; single models on the same starts are co
 test. $p$-values are corrected with the Holm procedure~\citep{holm1979}. The nine planned ALOHA comparisons form
 a separate family with their own correction, so adding the second task leaves the PushT tests unchanged; two
 comparisons added after seeing results (the effect of image resolution and the codec test in \cref{sec:aloha}) are
-reported as exploratory, without correction.
+reported as exploratory, without correction. The ACT runs on PushT and the blur rule applied to PushT
+(\cref{sec:equal-time,sec:aloha}) were added later to complete the comparison grid; their four comparisons form a
+third family with its own correction, and the blur prediction (no effect) was fixed before its runs.
 
 \paragraph{Hardware and software.}
 Main runs and all latency measurements use a laptop with an NVIDIA RTX~4060 Laptop GPU (8\,GB), under WSL2.
@@ -377,12 +392,12 @@ recipe (\cref{sec:equal-time}).
 Training steps are not a fair currency: a SmolVLA step is more expensive than a Diffusion Policy step, and the
 unfrozen variants more so. Measured alone on the same 48\,GB GPU at batch size 32, one step takes 0.072\,s for
 Diffusion Policy, 0.277\,s for frozen SmolVLA ($3.8\times$), 0.481\,s with the vision encoder unfrozen ($6.7\times$)
-and 0.509\,s with everything unfrozen ($7.1\times$). On the laptop GPU the frozen ratio is the same ($3.8\times$;
+and 0.509\,s with everything unfrozen ($7.1\times$); ACT takes 0.055\,s ($0.76\times$). On the laptop GPU the frozen ratio is the same ($3.8\times$;
 0.21 vs.\ 0.80\,s), so we express training cost in Diffusion-Policy-step equivalents, which transfer across hardware
-better than hours. To cover equal budgets we train Diffusion Policy for 140k steps and frozen SmolVLA for 40k steps,
-each with its learning-rate schedule over the full run.
+better than hours. To cover equal budgets we train Diffusion Policy for 140k steps, frozen SmolVLA for 40k steps
+and ACT for 200k steps, each with its learning-rate schedule over the full run.
 
-\Cref{fig:equal-cost} and \cref{tab:equal-cost} compare the four policies at about 70k and 140k step equivalents
+\Cref{fig:equal-cost} and \cref{tab:equal-cost} compare the five policies at about 70k and 140k step equivalents
 (about 1.4 and 2.8 hours on the 48\,GB GPU). At both budgets the two SmolVLA variants with an adapted vision encoder
 are ahead. Diffusion Policy and frozen SmolVLA are level at 70k equivalents ($39\%\pm2$ vs.\ $41\%\pm4$), and
 Diffusion Policy is ahead at 140k: there the vision-only variant reaches $68\%\pm5$ and Diffusion Policy $60\%\pm7$
@@ -395,6 +410,14 @@ middle of its 140k-step schedule; a run planned for that budget does better (47\
 with an 80k-step schedule), which is in line with the laptop comparison at equal wall-clock time, where Diffusion
 Policy after 80k steps matches frozen SmolVLA after 20k ($57\%\pm10$ vs.\ $42\%\pm3$; $+15$ points $[+1,+29]$, not
 significant after correction).
+
+ACT, the second specialist, is behind every other policy at both budgets: $21\%\pm6$ at 100k steps and $33\%\pm8$ at
+200k ($\approx$76k and 153k equivalents; Diffusion Policy vs.\ ACT at $\approx$140k: $+27$ points $[+14,+39]$,
+Holm-corrected $p<0.001$). At equal steps it is level with Diffusion Policy ($4\%\pm6$ vs.\ $10\%\pm4$ at 20k; $-6$
+points $[-14,+3]$). Like Diffusion Policy it is still improving at the end, and with its default of executing all
+100 predicted actions before replanning it fails at every checkpoint (0--2\%; 8 vs.\ 100 actions at 200k: $+31$ points
+$[+22,+42]$, exploratory). Its recipe was tuned for ALOHA, where it is among the best policies (\cref{sec:aloha}); on
+PushT, with default hyperparameters, it is the weakest.
 
 \begin{figure}[t]
   \centering
@@ -409,7 +432,8 @@ significant after correction).
   \centering
   \small\setlength{\tabcolsep}{4pt}
   \caption{Success rate (\%) at equal training cost, all 206 demonstrations, mean $\pm$ standard deviation over training
-  seeds (four for Diffusion Policy and the vision-only variant, three otherwise). In brackets: training steps (cost in
+  seeds (four for Diffusion Policy and the vision-only variant, three otherwise). ACT has a constant learning rate,
+  so its checkpoints come from one 200k-step run. In brackets: training steps (cost in
   thousands of Diffusion-Policy-step equivalents).}
   \label{tab:equal-cost}
   \begin{tabular}{lcc}
@@ -417,6 +441,7 @@ significant after correction).
     Policy & $\approx$70k step equivalents & $\approx$140k step equivalents \\
     \midrule
     Diffusion Policy, from scratch          & $39\pm2$ \;(70k; 70) & $60\pm7$ \;(140k; 140) \\
+    ACT, from scratch                       & $21\pm6$ \;(100k; 76) & $33\pm8$ \;(200k; 153) \\
     SmolVLA, frozen (default recipe)        & $41\pm4$ \;(20k; 77) & $45\pm6$ \;(40k; 154) \\
     SmolVLA, vision encoder unfrozen        & $55\pm3$ \;(10k; 67) & $\mathbf{68\pm5}$ \;(20k; 134) \\
     SmolVLA, everything unfrozen            & $\mathbf{57\pm6}$ \;(10k; 71) & $65\pm6$ \;(20k; 141) \\
@@ -471,7 +496,10 @@ and $0.86$). In closed loop it reproduces the full gain while keeping the $480\t
 ($87/89/91$; $+15$ points $[+7,+23]$, Holm-corrected $p=0.004$, planned before the runs). Two alternatives do not.
 Pixel-noise augmentation during training ($\sigma=0.02$, also fixed beforehand), the usual remedy for sensitivity to
 small input changes, adds such detail instead of removing it and does not help ($68\%\pm3$; $-7$ points $[-15,+2]$,
-$p=0.13$). A mismatch between the dataset's video codec and the simulator's raw renders is not the cause either: the
+$p=0.13$). On PushT, whose $96\times96$ images are already at the resolution this filter keeps, the same rule scaled
+to the image width ($\sigma=0.375$\,px) has no effect, as predicted before the runs: $44\%\pm2$ vs.\ $42\%\pm3$ at 20k
+steps and $47\%\pm6$ vs.\ $45\%\pm6$ at 40k ($+1$ $[-9,+12]$ and $+2$ $[-10,+15]$ points, both $p>0.7$). A mismatch
+between the dataset's video codec and the simulator's raw renders is not the cause either: the
 demonstrations are stored as AV1 video, and the codec round trip, invisible in pixels (mean change $0.4/255$), moves
 full-resolution features $0.8\times$ as far as real motion, but applying it to the test images, which removes the
 mismatch, leaves success unchanged ($76\%\pm2$; $+2$ points $[-5,+9]$, $p=0.57$, exploratory). This is in line with
@@ -624,7 +652,8 @@ default frozen recipe, however, it plateaus early, and given enough data and tra
 from scratch catches up; the specialist is also the only policy that runs in real time on a CPU once its sampler is tuned and has no instruction that
 can silently break it. If a VLA is used, its vision encoder should be adapted to the target images: this costs
 more memory and compute per step, but at equal total compute it is at least as good as the specialist, and the
-adapted variants are the only policies that are robust to both perturbations we tested. In every case, the comparison is only fair once the
+adapted variants are the only policies that are robust to both perturbations we tested. Which specialist is chosen matters as much: ACT, among the best policies on ALOHA, is the weakest on PushT with
+its default recipe. In every case, the comparison is only fair once the
 inference settings of both methods are tuned: a default setting decided the latency ranking in our first
 measurement.
 
@@ -653,8 +682,9 @@ language-conditioned multi-task generalisation VLAs are built for. ALOHA's image
 images; the low-resolution runs rule out image size as the cause of the difference between the tasks, but the tasks
 still differ in content, action dimension, number of demonstrations and control rate. The ALOHA experiments cover the
 main comparison and the resolution analysis only (no low-data, perturbation, instruction or latency experiments), and
-the blur result rests on one task, one encoder and one filter width. Both policies use LeRobot's
-default hyperparameters without tuning, including the learning rate for the unfrozen SmolVLA variants. Latencies refer to
+the blur gain rests on one task, one encoder and one filter width (on PushT, as predicted, the blur has no effect).
+All policies use LeRobot's default hyperparameters without tuning, including the learning rate for the unfrozen
+SmolVLA variants; ACT's defaults were tuned for ALOHA, so its PushT result may understate a tuned ACT. Latencies refer to
 one laptop; step-cost ratios were measured on one GPU (the frozen-SmolVLA ratio matched the laptop's, but other
 hardware may differ). The equal-cost differences are not significant with
 three seeds, the partial-unfreezing variants with less data have a single seed, the low-data subsets are single draws, and each perturbation has a single strength. All
@@ -670,7 +700,8 @@ accurate and most robust policy in our study, at least as good as the specialist
 specialist's apparent inference cost disappears with a standard sampler. On a second task with rendered 3D scenes,
 the frozen recipe matches the task's specialist, even at PushT's image resolution, so whether to adapt the encoder
 depends on the target images; there, blurring the input in training and evaluation raises the frozen recipe from 74\%
-to 89\%. Defaults mislead in both directions; a
+to 89\%, while the same blur on PushT and ACT, the second task's specialist, do not carry over. Defaults mislead in
+both directions; a
 fair comparison has to tune how each method is fine-tuned and run, and has to state what is held equal.
 
 \paragraph{Acknowledgements.}

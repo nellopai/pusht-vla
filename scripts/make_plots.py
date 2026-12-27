@@ -36,7 +36,9 @@ plt.rcParams.update({
 
 
 def load():
-    return [r for r in csv.DictReader(open("results/summary.csv")) if r.get("policy") and r["task"] == "PushT"]
+    """PushT rows with unmodified 96x96 images (the blurred SmolVLA runs are reported in tables only)."""
+    return [r for r in csv.DictReader(open("results/summary.csv"))
+            if r.get("policy") and r["task"] == "PushT" and r["image"] == "96x96"]
 
 
 def curve(rows, **match):
@@ -90,8 +92,9 @@ def training_curves(rows):
 
 
 # Per-step training cost relative to one Diffusion Policy step, measured alone on the same 48 GB GPU, batch 32
-# (outputs/logs/remote/speedfinal_*.log: 0.072 / 0.277 / 0.481 / 0.509 s per step).
-COST = {"Diffusion Policy": 1.0, "standard": 0.277 / 0.072,
+# (outputs/logs/remote/speedfinal_*.log: 0.072 / 0.277 / 0.481 / 0.509 s per step; ACT 0.055 s, measured later the
+# same way, with a Diffusion Policy recheck at 0.072 s: speedfinal_act.log, speedfinal_dp_recheck.log).
+COST = {"Diffusion Policy": 1.0, "ACT": 0.055 / 0.072, "standard": 0.277 / 0.072,
         "vision encoder unfrozen, rest of VLM frozen": 0.481 / 0.072,
         "full fine-tuning (vision encoder and VLM unfrozen)": 0.509 / 0.072}
 
@@ -111,6 +114,7 @@ def equal_cost(rows):
     series = [  # label, policy, training, planned steps, colour, line style, marker
         ("Diffusion Policy, from scratch", "Diffusion Policy", "standard", 140000, ORANGE, "-", "s"),
         ("Diffusion Policy (80k-step schedule)", "Diffusion Policy", "standard", 80000, ORANGE, ":", "s"),
+        ("ACT, from scratch", "ACT", "standard", 200000, AQUA, "-", "v"),
         ("SmolVLA, frozen (default recipe)", "SmolVLA", "standard", 40000, BLUE, "--", "o"),
         ("SmolVLA, vision encoder unfrozen", "SmolVLA", "vision encoder unfrozen, rest of VLM frozen", 20000, BLUE, "-", "D"),
         ("SmolVLA, everything unfrozen", "SmolVLA", "full fine-tuning (vision encoder and VLM unfrozen)", 20000, GREY, "-", "^"),
@@ -120,7 +124,7 @@ def equal_cost(rows):
         c = runs_curve(rows, policy, training, planned)
         if not c:
             continue
-        cost = COST["Diffusion Policy"] if policy == "Diffusion Policy" else COST[training]
+        cost = COST[policy] if policy in COST else COST[training]
         xs = [s * cost / 1000 for s in c]
         ax.plot(xs, [mean(v) for v in c.values()], ls, color=color, lw=2, marker=marker, ms=6, label=label, zorder=3)
         for x, vals in zip(xs, c.values()):
