@@ -7,12 +7,17 @@
 #
 # Usage: bash scripts/run_aloha_blur.sh <gpu> <seed> [--after-noise]
 #   --after-noise waits until the noise-augmentation runs (scripts/run_aloha_noise.sh) have finished.
+# Blur-strength sweep: BLUR_SIGMA=1.25 or 5 (default 2.5) -> run aloha_frozenblur<sigma x 100>_s<seed>, e.g.
+#   BLUR_SIGMA=5 bash scripts/run_aloha_blur.sh 0 1000   -> aloha_frozenblur500_s1000 (only the 20k checkpoint kept)
 set -uo pipefail
 export MUJOCO_GL=egl
 GPU=${1:?usage: bash scripts/run_aloha_blur.sh <gpu> <seed>}
 SEED=${2:?usage: bash scripts/run_aloha_blur.sh <gpu> <seed>}
 export CUDA_VISIBLE_DEVICES=$GPU
-NAME=aloha_frozenblur_s$SEED
+export BLUR_SIGMA=${BLUR_SIGMA:-2.5}
+TAG=$(python3 -c "s=float('$BLUR_SIGMA'); print('' if s == 2.5 else int(round(s * 100)))")
+NAME=aloha_frozenblur${TAG}_s$SEED
+EXTRA=(); [[ -n $TAG ]] && EXTRA=(--save_freq=20000)
 TASK="Pick up the cube with the right arm and transfer it to the left arm."
 mkdir -p outputs/logs outputs/eval logs_aloha
 if [[ "${3:-}" == "--after-noise" ]]; then
@@ -21,7 +26,7 @@ fi
 
 if [[ ! -f outputs/train/$NAME/DONE ]]; then
   echo "$(date +%F_%T) start train $NAME gpu=$GPU"
-  LEROBOT_TRAIN="python scripts/train_smolvla_blur.py" bash scripts/train_smolvla_aloha.sh $NAME --seed=$SEED \
+  LEROBOT_TRAIN="python scripts/train_smolvla_blur.py" bash scripts/train_smolvla_aloha.sh $NAME --seed=$SEED "${EXTRA[@]}" \
     > logs_aloha/$NAME.log 2>&1 || { echo "$(date +%F_%T) FAILED train $NAME"; exit 1; }
   touch outputs/train/$NAME/DONE
   echo "$(date +%F_%T) end train $NAME"

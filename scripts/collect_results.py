@@ -17,17 +17,18 @@ EVAL_DIR = Path("outputs/eval")
 OUT = Path("results")
 (OUT / "runs").mkdir(parents=True, exist_ok=True)
 
-DEMOS = {"full": 206, "full80k": 206, "full140k": 206, "full40k": 206, "pretrained": 206, "promptaug": 206, "subsetA": 21, "subsetB": 21, "subsetH": 103, "fullft": 206, "vlmft": 206, "visionft": 206, "visionftH": 103, "visionftA": 21, "blur": 206, "blur40k": 206}
+DEMOS = {"full": 206, "full80k": 206, "full140k": 206, "full40k": 206, "pretrained": 206, "promptaug": 206, "subsetA": 21, "subsetB": 21, "subsetH": 103, "fullft": 206, "vlmft": 206, "visionft": 206, "visionftH": 103, "visionftA": 21, "blur": 206, "blur40k": 206, "chunk16": 206}
 NAME = re.compile(
-    r"^(?P<policy>dp|smolvla|act)_(?P<data>pretrained|full80k|full140k|full40k|fullft|vlmft|visionftH|visionftA|visionft|blur40k|blur|full|promptaug|subset[ABH])"
+    r"^(?P<policy>dp|smolvla|act)_(?P<data>pretrained|full80k|full140k|full40k|fullft|vlmft|visionftH|visionftA|visionft|blur40k|blur|chunk16|full|promptaug|subset[ABH])"
     r"(?:_s(?P<seed>\d+))?(?:_(?P<step>\d{6}))?(?:_a(?P<actions>\d+))?"
     r"(?:_task-(?P<task>\w+))?(?:_flow(?P<flow>\d+))?(?:_(?P<sampler>ddpm|ddim)(?P<nsteps>\d+))?(?:_perturb-(?P<perturb>\w+))?_n\d+$"
 )
 
 
 ALOHA_NAME = re.compile(
-    r"^aloha_(?P<policy>act|dp60k|dp|frozenlr|frozennoise|frozenblur|visionftlr|frozen|visionft)_(?:(?P<official>official)|s(?P<seed>\d+)_(?P<step>\d{6})"
-    r"(?:_a(?P<actions>\d+))?(?:_test(?P<test>lr|full|codec))?)_n\d+$"
+    r"^aloha_(?P<policy>act|dp60k|dp|frozenlr|frozennoise|frozenblur125|frozenblur500|frozenblur|visionftlr|frozen|visionft)_"
+    r"(?:(?P<official>official)|s(?P<seed>\d+)_(?P<step>\d{6})"
+    r"(?:_a(?P<actions>\d+))?(?:_test(?P<test>lr|full|codec))?(?:_perturb-(?P<perturb>dark|noise))?)_n\d+$"
 )
 
 
@@ -43,7 +44,8 @@ def parse_aloha(name):
         else "vision encoder unfrozen, rest of VLM frozen" if g["policy"].startswith("visionft")
         else "pixel-noise augmentation (sigma 0.02)" if g["policy"] == "frozennoise" else "standard",
         "image": "downsampled to 72x96 (PushT resolution)" if g["policy"].endswith("lr")
-        else "480x640, Gaussian blur sigma 2.5 px" if g["policy"] == "frozenblur" else "480x640",
+        else {"frozenblur": "480x640, Gaussian blur sigma 2.5 px", "frozenblur125": "480x640, Gaussian blur sigma 1.25 px",
+              "frozenblur500": "480x640, Gaussian blur sigma 5 px"}.get(g["policy"], "480x640"),
         "test_image": "downsampled to 72x96 (PushT resolution)" if g["test"] == "lr"
         else "480x640" if g["test"] == "full"
         else "AV1 round trip like the dataset videos, then as training" if g["test"] == "codec"
@@ -57,7 +59,7 @@ def parse_aloha(name):
         "flow_steps": 10 if policy == "SmolVLA" else "",
         "dp_sampler": "DDPM 100" if policy == "Diffusion Policy" else "",
         "test_instruction": "training sentence" if policy == "SmolVLA" else "n/a",
-        "perturbation": "none",
+        "perturbation": g["perturb"] or "none",
     }
 
 
@@ -79,7 +81,8 @@ def parse(name):
         else "instruction augmentation" if g["data"] == "promptaug"
         else "full fine-tuning (vision encoder and VLM unfrozen)" if g["data"] == "fullft"
         else "VLM unfrozen, vision encoder frozen" if g["data"] == "vlmft"
-        else "vision encoder unfrozen, rest of VLM frozen" if g["data"].startswith("visionft") else "standard",
+        else "vision encoder unfrozen, rest of VLM frozen" if g["data"].startswith("visionft")
+        else "ACT chunk 16 (default 100)" if g["data"] == "chunk16" else "standard",
         "demos": DEMOS[g["data"]],
         "subset": g["data"] if g["data"].startswith("subset") else
         {"visionftH": "subsetH", "visionftA": "subsetA"}.get(g["data"], "all"),

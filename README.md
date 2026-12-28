@@ -17,7 +17,8 @@ ALOHA*, [arXiv:2612.05650](https://arxiv.org/abs/2612.05650) (v2; v1 covered Pus
 - **Who wins depends on what you hold equal, and on whether SmolVLA's vision encoder is adapted.** At equal
   training steps SmolVLA wins clearly on PushT (42% vs. 10%). At equal training cost it is SmolVLA with the vision
   encoder unfrozen 68%, Diffusion Policy 60%, SmolVLA with its default frozen recipe 45% (gaps not significant), and
-  ACT 33%: the policy built for ALOHA, level with the best there, is the weakest on PushT.
+  ACT 33%: the policy built for ALOHA, level with the best there, is the weakest on PushT (38% with a shorter
+  chunk).
 - **Pretraining needs a minimum of data.** From ~100 demos SmolVLA pulls ahead (33% vs. 12%); with 21 demos every
   variant fails (2-4%).
 - **An uninformative instruction is load-bearing.** Every PushT demo has the same sentence, yet SmolVLA drops from
@@ -25,11 +26,13 @@ ALOHA*, [arXiv:2612.05650](https://arxiv.org/abs/2612.05650) (v2; v1 covered Pus
 - **Whether the frozen vision encoder suffices depends on the images, not on the VLA.** On PushT's 96×96 synthetic
   images it is the bottleneck (and collapses under pixel noise: 0-2%). On ALOHA's rendered 3D scenes the frozen
   recipe already matches ACT (74% vs. 75%), and **blurring the input gives +15 points (89%)**: at full resolution the
-  frozen features react more to faint pixel noise than to the robot's motion. The same blur rule on PushT changes
-  nothing (44% vs. 42%, as predicted): there is no fine detail to remove.
+  frozen features react more to faint pixel noise than to the robot's motion. Any width from 1.25 to 5 px gives
+  +11 to +15 points, and the blurred model is also more robust to pixel noise (67% vs. 45%). The same blur rule on
+  PushT changes nothing (44% vs. 42%, as predicted): there is no fine detail to remove.
 
 Also in [RESULTS.md](RESULTS.md): inference settings (chunk length, sampler steps), latency on laptop GPU and CPU
-(only Diffusion Policy with DDIM runs in real time on 4 CPU threads), robustness to dark and noisy images.
+(only Diffusion Policy with DDIM runs in real time on 4 CPU threads), robustness to dark and noisy images on both
+tasks (the unfrozen encoder is the most robust on both; ACT collapses under noise on ALOHA, 75% → 13%).
 
 ## Main results
 
@@ -115,6 +118,7 @@ python scripts/latency.py            # step 5: results/latency.json (laptop on A
 # ACT and blurred frozen SmolVLA on PushT (48 GB GPU), training and evaluations, 3 seeds each
 bash scripts/run_pusht_act.sh 0 1000           # ACT, 200k steps; evaluated at 20k/100k/200k
 bash scripts/run_pusht_blur.sh 0 1000 20k      # blur sigma 0.375 px; also 40k (equal cost)
+CHUNK=16 bash scripts/run_pusht_act.sh 0 1000  # ACT with a 16-action chunk
 
 # step 7: ALOHA transfer cube (48 GB GPU), 3 seeds each (--seed=1000/2000/3000)
 bash scripts/train_act_aloha.sh aloha_act_s1000 --seed=1000
@@ -129,6 +133,8 @@ bash scripts/run_aloha_noise.sh 0 1000         # pixel-noise augmentation: train
 bash scripts/run_aloha_evals.sh                # all ALOHA evaluations (skips finished ones)
 bash scripts/run_aloha_crossres.sh 0 1000      # swap training/test resolution
 bash scripts/run_aloha_codec.sh 0 1000         # test images through the dataset's AV1 codec
+BLUR_SIGMA=5 bash scripts/run_aloha_blur.sh 0 1000   # blur-width sweep (1.25 and 5 px)
+bash scripts/run_aloha_perturb.sh 0 1000       # main-table models under dark and noisy test images
 python scripts/encoder_features_aloha.py       # frozen-encoder feature sensitivity and linear probes
 python scripts/codec_features_aloha.py         # feature shift caused by the codec
 ```
@@ -166,7 +172,8 @@ scripts/                  everything that runs, by step:
   stats.py                  significance tests for the planned comparisons
   train_act_pusht.sh, run_pusht_act.sh, run_pusht_blur.sh   ACT and blurred frozen SmolVLA on PushT
   train_*_aloha.sh          7: ACT, Diffusion Policy and SmolVLA on ALOHA transfer cube
-  run_aloha_*.sh            7: ALOHA evaluations, resolution swap, codec test, noise augmentation
+  run_aloha_*.sh            7: ALOHA evaluations, resolution swap, codec test, noise augmentation, blur sweep,
+                               test-time perturbations (with eval_perturbed_aloha.py)
   lowres_patch.py, blur_patch.py, codec_patch.py, noise_patch.py   7: image changes for the resolution analysis
   encoder_features_aloha.py, codec_features_aloha.py 7: frozen-encoder feature analysis
 results/                  summary.csv, per-run metrics and figures behind every number in this README
@@ -181,7 +188,8 @@ outputs/                  plots, training runs, checkpoints and raw eval output 
   ALOHA none that matters, so neither tests what VLAs are built for (language-conditioned, multi-task
   generalisation); the comparison is about pretraining on narrow tasks.
 - One VLA and two baselines, all with LeRobot's default hyperparameters (no tuning for any of them). ACT's defaults
-  were tuned for ALOHA; on PushT only the number of executed actions was changed (8, as for the other policies).
+  were tuned for ALOHA; on PushT only the number of executed actions was changed (8, as for the other policies),
+  plus one control with a 16-action chunk.
 - "Equal time" and "equal cost" depend on the hardware (step-cost ratios measured on one GPU each). Unfrozen
   SmolVLA needs more memory than the 8 GB laptop GPU (vision encoder only: 14.8 GiB at batch 32). Unfreezing only
   the language/fusion layers has one seed.

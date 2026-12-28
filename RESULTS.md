@@ -71,12 +71,18 @@ policy, up to 3 training seeds.
    a mismatch between the dataset's video codec and the simulator's raw frames is ruled out (76% with matched
    compression). The same blur rule scaled to PushT's 96×96 images changes nothing there (44% ± 2 vs. 42% ± 3 at
    20k, 47% ± 6 vs. 45% ± 6 at 40k; predicted before the runs): blur helps only where there is fine detail to remove.
+   The gain does not hinge on the chosen width (σ = 1.25 px: 86% ± 3, 5 px: 88% ± 2), and, as predicted, the blurred
+   model is also more robust to pixel noise at test time (67% ± 7 vs. 45% ± 3 for the plain frozen recipe, +22 points).
+   Under noise the unfrozen encoder is again the most robust (73% ± 2), as on PushT.
 
 8. **Each task's specialist is weak on the other task.** ACT, built for ALOHA and level with the best policies there
    without blur (75% ± 5), is the weakest policy on PushT: 4% ± 6 at equal steps and 33% ± 8 at equal cost (200k
    steps), against Diffusion Policy's 60% ± 7 (+27 points, significant). Like Diffusion Policy it is still improving
    (21% at 100k steps). Executing its default 100-action chunk open-loop fails on PushT (0-2%); it works only with
-   re-planning after 8 actions. All runs use LeRobot's default ACT recipe, tuned for ALOHA, not for PushT.
+   re-planning after 8 actions. All runs use LeRobot's default ACT recipe, tuned for ALOHA, not for PushT; with a
+   16-action chunk like Diffusion Policy's it does slightly better (38% ± 1 at equal cost) and is still far behind
+   (Diffusion Policy +22 points, significant). On ALOHA, ACT collapses under pixel noise (75% → 13%) while
+   Diffusion Policy, trained with random crops, is unaffected (67%).
 
 ![Frozen SmolVLA on ALOHA: training vs. test image resolution](results/figures/aloha_resolution.png)
 
@@ -202,6 +208,42 @@ comparisons are a separate family in [scripts/stats.py](scripts/stats.py) (Holm-
 tests were planned before their runs, the low- vs. full-resolution comparison and the codec test were added after
 seeing results and are reported as exploratory.
 
+**Follow-up controls** (3 seeds each; own test family, Holm-corrected for 5 comparisons; earlier results unchanged)
+
+*ALOHA under test-time perturbations* (main-table models, 100 episodes each; same strengths as on PushT: brightness
+× 0.6, Gaussian pixel noise σ = 25/255; never seen in training). Prediction fixed before the runs: the blur-trained
+model is more robust to noise than the plain frozen one.
+
+| Model | Clean | Dark | Pixel noise |
+|---|---|---|---|
+| ACT (100k) | 75% ± 5 | 74% ± 9 | 13% ± 1 |
+| Diffusion Policy (40k, 60k schedule) | 67% ± 4 | 54% ± 6 | 67% ± 5 |
+| SmolVLA, frozen | 74% ± 1 | 80% ± 2 | 45% ± 3 |
+| SmolVLA, frozen + blur (σ = 2.5 px) | **89% ± 2** | 80% ± 2 | 67% ± 7 |
+| SmolVLA, vision encoder unfrozen | 76% ± 1 | 74% ± 1 | **73% ± 2** |
+
+Noise: blur vs. frozen **+22 points [+9, +34], Holm p = 0.003**; unfrozen vs. frozen **+28 [+17, +38], p < 0.001**.
+Exploratory: ACT noise vs. clean −62 [−72, −52]; frozen SmolVLA dark vs. clean +6 [−2, +14], n.s.
+
+*Blur width on ALOHA* (frozen SmolVLA, 480×640, blur in training and evaluation, 20k steps):
+
+| σ | none | 1.25 px | 2.5 px (planned) | 5 px |
+|---|---|---|---|---|
+| Success | 74% ± 1 | 86% ± 3 | 89% ± 2 | 88% ± 2 |
+
+1.25 px vs. none **+11 [+3, +20], p = 0.012**; 5 px vs. none **+14 [+5, +23], p = 0.004**. Most of the gain appears
+with the weakest blur and levels off at 86-89%: the planned width sits on a broad plateau.
+
+*ACT on PushT with a 16-action chunk* (predicts 16 actions like Diffusion Policy, executes 8; otherwise as above):
+
+| Chunk | 20k steps | 100k | 200k (equal cost) |
+|---|---|---|---|
+| 100 (default) | 4% ± 6 | 21% ± 6 | 33% ± 8 |
+| 16 | 13% ± 2 | 36% ± 1 | 38% ± 1 |
+
+Diffusion Policy 140k vs. ACT chunk 16 200k **+22 [+11, +33], p = 0.002**; chunk 16 vs. 100 at 200k +5 [−7, +16],
+exploratory, n.s.
+
 ## Steps
 
 | Step | What | Status |
@@ -216,3 +258,4 @@ seeing results and are reported as exploratory.
 | 6 | Write-up: technical report | done ([paper/](paper/), [arXiv](https://arxiv.org/abs/2612.05650)) |
 | 7 | Second task: ALOHA transfer cube (ACT, Diffusion Policy, SmolVLA); image resolution, blur, codec and noise analysis | done |
 | 8 | Complete the grid: ACT and blurred frozen SmolVLA on PushT (3 seeds each) | done |
+| 9 | Reviewer controls: ALOHA under dark/noisy test images, blur-width sweep, ACT with a 16-action chunk | done |

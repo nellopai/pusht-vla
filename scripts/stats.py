@@ -20,6 +20,10 @@ Every evaluation uses the same 100 start positions (environment seeds 1000-1099)
     family and Holm correction, so the earlier PushT and ALOHA results are unchanged. The comparisons are the table
     cells fixed when the runs were launched; the blur prediction (no change) was written into scripts/blur_patch.py
     before the runs. P5 (ACT, 8 vs 100 executed actions) is exploratory and uncorrected.
+  - Follow-up (F1-F5, reviewer controls run after the grid was complete): ALOHA under test-time perturbations, a
+    blur-strength sweep and ACT with a 16-action chunk on PushT. Own family and Holm correction; F1 (prediction: blur
+    makes frozen SmolVLA more robust to pixel noise) was written into scripts/run_aloha_perturb.sh before the runs.
+    F6-F8 are exploratory and uncorrected.
 """
 
 import csv
@@ -139,6 +143,28 @@ PUSHT_COMPLETION_EXPLORATORY = [
      seeds("act_full", "200000_a8_n100", PC), seeds("act_full", "200000_a100_n100", PC)),
 ]
 
+AN = "020000_a40_perturb-noise_n100"
+FOLLOW_UP = [  # name, A runs, B runs (A - B)
+    ("F1 ALOHA noise: SmolVLA frozen + blur vs frozen",
+     seeds("aloha_frozenblur", AN, PC), seeds("aloha_frozen", AN, PC)),
+    ("F2 ALOHA noise: SmolVLA vision encoder unfrozen vs frozen",
+     seeds("aloha_visionft", AN, PC), seeds("aloha_frozen", AN, PC)),
+    ("F3 ALOHA blur sweep: SmolVLA frozen, sigma 1.25 px vs none",
+     seeds("aloha_frozenblur125", AL, PC), seeds("aloha_frozen", AL, PC)),
+    ("F4 ALOHA blur sweep: SmolVLA frozen, sigma 5 px vs none",
+     seeds("aloha_frozenblur500", AL, PC), seeds("aloha_frozen", AL, PC)),
+    ("F5 PushT equal cost ~140k: DP 140k vs ACT chunk 16 200k",
+     seeds("dp_full140k", "140000_n100"), seeds("act_chunk16", "200000_a8_n100", PC)),
+]
+FOLLOW_UP_EXPLORATORY = [
+    ("F6 PushT ACT 200k: chunk 16 vs chunk 100 (exploratory)",
+     seeds("act_chunk16", "200000_a8_n100", PC), seeds("act_full", "200000_a8_n100", PC)),
+    ("F7 ALOHA dark: SmolVLA frozen, dark vs clean (exploratory)",
+     seeds("aloha_frozen", "020000_a40_perturb-dark_n100", PC), seeds("aloha_frozen", AL, PC)),
+    ("F8 ALOHA noise: ACT, noise vs clean (exploratory)",
+     seeds("aloha_act", "100000_perturb-noise_n100", PC), seeds("aloha_act", "100000_n100", PC)),
+]
+
 # Exploratory (reported without multiple-comparison correction, outside the Holm family): A8 was added after seeing
 # that frozen SmolVLA scored higher at low than at full resolution; A10 tests one explanation of it (the dataset's
 # video codec vs. the simulator's raw renders) on the unchanged 480x640 checkpoints.
@@ -162,7 +188,7 @@ def holm(rows):
 def main():
     rows = []
     for family, comparisons in (("PushT", COMPARISONS), ("ALOHA", ALOHA_COMPARISONS),
-                                ("PushT completion", PUSHT_COMPLETION)):
+                                ("PushT completion", PUSHT_COMPLETION), ("Follow-up", FOLLOW_UP)):
         fam = run_family(comparisons, own_seed=family != "PushT")
         holm(fam)
         for r in fam:
@@ -172,10 +198,12 @@ def main():
         r["family"] = "ALOHA exploratory (uncorrected)"
         r["p_holm"] = r["p"]
         rows.append(r)
-    for r in run_family(PUSHT_COMPLETION_EXPLORATORY, own_seed=True):
-        r["family"] = "PushT completion exploratory (uncorrected)"
-        r["p_holm"] = r["p"]
-        rows.append(r)
+    for fam_name, comps in (("PushT completion exploratory (uncorrected)", PUSHT_COMPLETION_EXPLORATORY),
+                            ("Follow-up exploratory (uncorrected)", FOLLOW_UP_EXPLORATORY)):
+        for r in run_family(comps, own_seed=True):
+            r["family"] = fam_name
+            r["p_holm"] = r["p"]
+            rows.append(r)
     for r in rows:
         r["p"], r["p_holm"] = f"{r['p']:.4f}", f"{r['p_holm']:.4f}"
     with open("results/stats.csv", "w", newline="") as f:

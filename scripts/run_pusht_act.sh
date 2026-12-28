@@ -8,12 +8,16 @@
 # -> outputs/eval/act_full_s<seed>_<step>_a<8|100>_n100
 #
 # Usage: bash scripts/run_pusht_act.sh <gpu> <seed>
+# Shorter chunk (reviewer control for ACT's ALOHA defaults): CHUNK=16 bash scripts/run_pusht_act.sh <gpu> <seed>
+#   -> act_chunk16_s<seed>: predicts 16 actions like Diffusion Policy, executes 8; same 200k steps; no 100-action eval.
 set -uo pipefail
 GPU=${1:?usage: bash scripts/run_pusht_act.sh <gpu> <seed>}
 SEED=${2:?usage: bash scripts/run_pusht_act.sh <gpu> <seed>}
 STEPS=${STEPS:-200000}
 export CUDA_VISIBLE_DEVICES=$GPU
 NAME=act_full_s$SEED
+EXTRA=()
+if [[ -n ${CHUNK:-} ]]; then NAME=act_chunk${CHUNK}_s$SEED; EXTRA=(--policy.chunk_size=$CHUNK --policy.n_action_steps=8); SMOKE=${SMOKE:-1}; fi
 KEEP=${KEEP:-"020000 100000 200000"}
 COMMON=(--env.type=pusht --eval.n_episodes=${N:-100} --eval.batch_size=10 --seed=1000 --policy.device=cuda)
 mkdir -p outputs/logs outputs/eval
@@ -30,7 +34,7 @@ prune() {  # delete checkpoints that are not evaluated, keep the newest (it may 
 
 if [[ ! -f outputs/train/$NAME/DONE ]]; then
   log "start train $NAME gpu=$GPU"
-  bash scripts/train_act_pusht.sh $NAME --seed=$SEED --steps=$STEPS --save_freq=${SAVE_FREQ:-20000} \
+  bash scripts/train_act_pusht.sh $NAME --seed=$SEED --steps=$STEPS --save_freq=${SAVE_FREQ:-20000} "${EXTRA[@]}" \
     > outputs/logs/$NAME.log 2>&1 &
   pid=$!
   while kill -0 $pid 2>/dev/null; do prune; sleep 60; done

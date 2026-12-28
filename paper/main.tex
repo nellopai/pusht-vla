@@ -47,7 +47,8 @@ Diffusion Policy's apparent inference cost disappears with a 10-step DDIM sample
 laptop GPU). On a second task with rendered 3D scenes (ALOHA transfer cube), the frozen recipe matches the
 task-specific ACT, even when the images are reduced to PushT's resolution, so whether to adapt the encoder depends on
 the target images rather than on the VLA. There, simply blurring the input in training and evaluation raises the
-frozen recipe from 74\% to 89\%: its full-resolution features are dominated by fine pixel detail. Neither result
+frozen recipe from 74\% to 89\% over a range of filter widths and makes it more robust to pixel noise: its
+full-resolution features are dominated by fine pixel detail. Neither result
 transfers back: the same blur rule has no effect on PushT's low-resolution images, and ACT, level with the best
 policies on ALOHA, is the weakest on PushT (33\% at equal compute vs.\ 60\% for Diffusion Policy). We release code,
 configurations and per-episode results.
@@ -98,8 +99,9 @@ input.
   \item An attribution of SmolVLA's limits on PushT to its frozen vision encoder, for success and
         robustness.
   \item A second task (ALOHA transfer cube) that separates the image domain from image resolution, and a tested
-        mechanism for a frozen encoder's sensitivity to fine detail: a blur at full resolution gives $+15$ points,
-        with noise augmentation and a codec mismatch ruled out; on PushT, whose images lack such detail, the same
+        mechanism for a frozen encoder's sensitivity to fine detail: a blur at full resolution gives $+11$ to $+15$
+        points across a fourfold range of widths and $+22$ points under pixel noise, with noise augmentation and a
+        codec mismatch ruled out; on PushT, whose images lack such detail, the same
         rule has no effect.
   \item Deployment pitfalls quantified: instruction fallback, chunk length, sampling steps and latency at
         batch size~1.
@@ -279,7 +281,10 @@ a separate family with their own correction, so adding the second task leaves th
 comparisons added after seeing results (the effect of image resolution and the codec test in \cref{sec:aloha}) are
 reported as exploratory, without correction. The ACT runs on PushT and the blur rule applied to PushT
 (\cref{sec:equal-time,sec:aloha}) were added later to complete the comparison grid; their four comparisons form a
-third family with its own correction, and the blur prediction (no effect) was fixed before its runs.
+third family with its own correction, and the blur prediction (no effect) was fixed before its runs. Five
+comparisons from three later controls (ALOHA under test-time perturbations, the blur width, ACT with a shorter chunk)
+form a fourth family; the main prediction among them (the blur makes the frozen recipe more robust to pixel noise)
+was fixed before the runs, and three further comparisons are reported as exploratory.
 
 \paragraph{Hardware and software.}
 Main runs and all latency measurements use a laptop with an NVIDIA RTX~4060 Laptop GPU (8\,GB), under WSL2.
@@ -417,7 +422,9 @@ Holm-corrected $p<0.001$). At equal steps it is level with Diffusion Policy ($4\
 points $[-14,+3]$). Like Diffusion Policy it is still improving at the end, and with its default of executing all
 100 predicted actions before replanning it fails at every checkpoint (0--2\%; 8 vs.\ 100 actions at 200k: $+31$ points
 $[+22,+42]$, exploratory). Its recipe was tuned for ALOHA, where it is among the best policies (\cref{sec:aloha}); on
-PushT, with default hyperparameters, it is the weakest.
+PushT, with default hyperparameters, it is the weakest. A shorter chunk does not change this: predicting 16 actions,
+like Diffusion Policy, ACT reaches $13\%\pm2$, $36\%\pm1$ and $38\%\pm1$ at 20k, 100k and 200k steps, still well behind
+Diffusion Policy at equal cost ($+22$ points $[+11,+33]$, Holm-corrected $p=0.002$).
 
 \begin{figure}[t]
   \centering
@@ -493,7 +500,10 @@ Gaussian blur at full resolution, applied identically in training and evaluation
 the runs so that its half-power frequency matches the Nyquist frequency of $72\times96$. At the feature level the blur
 behaves like the downsampling (noise moves the features $0.3\times$ as far as real motion; probes unchanged, $R^2=0.89$
 and $0.86$). In closed loop it reproduces the full gain while keeping the $480\times640$ pixel grid: $89\%\pm2$
-($87/89/91$; $+15$ points $[+7,+23]$, Holm-corrected $p=0.004$, planned before the runs). Two alternatives do not.
+($87/89/91$; $+15$ points $[+7,+23]$, Holm-corrected $p=0.004$, planned before the runs). The width is not critical:
+half and double the width give $86\%\pm3$ ($\sigma=1.25$\,px; $+11$ points $[+3,+20]$, $p=0.012$) and $88\%\pm2$
+($\sigma=5$\,px; $+14$ $[+5,+23]$, $p=0.004$), so most of the gain appears with the weakest blur and then levels off.
+Two alternatives do not.
 Pixel-noise augmentation during training ($\sigma=0.02$, also fixed beforehand), the usual remedy for sensitivity to
 small input changes, adds such detail instead of removing it and does not help ($68\%\pm3$; $-7$ points $[-15,+2]$,
 $p=0.13$). On PushT, whose $96\times96$ images are already at the resolution this filter keeps, the same rule scaled
@@ -510,6 +520,37 @@ noise, so the action expert only sees noisier features. With a frozen encoder
 and 50 demonstrations, the action expert does better when the image features carry only the coarse scene layout;
 since the fine detail varies with the exact rendering but carries no information the probe needs, it is a plausible
 source of the errors that accumulate in closed loop.
+
+\paragraph{Robustness on ALOHA.}
+We perturb the test images of the main ALOHA models with the same two perturbations as on PushT (\cref{tab:aloha-robust}).
+If the blur works by removing fine detail, a blur-trained model should be less sensitive to pixel noise, which adds such
+detail; we fixed this prediction before the runs. Under noise the plain frozen recipe drops from 74\% to $45\%\pm3$,
+the blur-trained one keeps $67\%\pm7$ ($+22$ points $[+9,+34]$, Holm-corrected $p=0.003$), and the variant with the
+vision encoder unfrozen is the most robust policy, as on PushT ($73\%\pm2$; $+28$ points $[+17,+38]$ over frozen,
+$p<0.001$). The frozen encoder thus loses less under noise on ALOHA than on PushT (where it collapses to 0--2\%), but
+adapting it, or blurring its input, still makes it markedly more robust. Darker images hurt Diffusion Policy ($-13$
+points) but not the SmolVLA variants. ACT, the task's specialist, collapses under noise ($75\%\to13\%$) while keeping
+its success in the dark; Diffusion Policy, which trains with random crops, is unaffected by noise.
+
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{ALOHA transfer cube under test-time perturbations never seen in training (brightness $\times0.6$; Gaussian
+  pixel noise $\sigma=25$ on a 0--255 scale), success rate (\%), mean $\pm$ standard deviation over three training
+  seeds, 100 episodes each.}
+  \label{tab:aloha-robust}
+  \begin{tabular}{lccc}
+    \toprule
+    Policy & Clean & Dark & Noise \\
+    \midrule
+    ACT (100k steps)                         & $75\pm5$ & $74\pm9$ & $13\pm1$ \\
+    Diffusion Policy (40k steps)             & $67\pm4$ & $54\pm6$ & $67\pm5$ \\
+    SmolVLA, frozen                          & $74\pm1$ & $80\pm2$ & $45\pm3$ \\
+    SmolVLA, frozen, input blurred           & $\mathbf{89\pm2}$ & $80\pm2$ & $67\pm7$ \\
+    SmolVLA, vision encoder unfrozen         & $76\pm1$ & $74\pm1$ & $\mathbf{73\pm2}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \begin{figure}[t]
   \centering
@@ -671,8 +712,9 @@ frozen recipe plateaus well below a specialist, the encoder is the first thing t
 Keeping the encoder frozen has a second, less obvious cost on ALOHA: its full-resolution features respond more
 strongly to fine pixel detail than to the robot's motion, and an action expert trained on them from 50 demonstrations
 succeeds less often in closed loop. Removing the detail with a blur, in training and at test time, raises success by
-15 points at no cost in task information, compute or resolution; pixel-noise augmentation, the usual remedy for
-input sensitivity, does not. For practitioners who keep a pretrained encoder frozen and have few demonstrations, a
+15 points at no cost in task information, compute or resolution, over a fourfold range of filter widths, and makes
+the policy more robust to pixel noise at test time; pixel-noise augmentation, the usual remedy for input sensitivity,
+does not. For practitioners who keep a pretrained encoder frozen and have few demonstrations, a
 low-pass filter on the input is a one-line change worth trying first. We expect the size of the effect to depend on
 the images and the encoder; we show it on one task.
 
@@ -681,10 +723,11 @@ We study two simulated single-instruction tasks, so the comparison concerns pret
 language-conditioned multi-task generalisation VLAs are built for. ALOHA's images are rendered, not real camera
 images; the low-resolution runs rule out image size as the cause of the difference between the tasks, but the tasks
 still differ in content, action dimension, number of demonstrations and control rate. The ALOHA experiments cover the
-main comparison and the resolution analysis only (no low-data, perturbation, instruction or latency experiments), and
-the blur gain rests on one task, one encoder and one filter width (on PushT, as predicted, the blur has no effect).
+main comparison, the resolution analysis and test-time perturbations (no low-data, instruction or latency
+experiments), and the blur gain rests on one task and one encoder (on PushT, as predicted, the blur has no effect).
 All policies use LeRobot's default hyperparameters without tuning, including the learning rate for the unfrozen
-SmolVLA variants; ACT's defaults were tuned for ALOHA, so its PushT result may understate a tuned ACT. Latencies refer to
+SmolVLA variants; ACT's defaults were tuned for ALOHA, so its PushT result may understate a tuned ACT (a shorter
+chunk adds only 5 points). Latencies refer to
 one laptop; step-cost ratios were measured on one GPU (the frozen-SmolVLA ratio matched the laptop's, but other
 hardware may differ). The equal-cost differences are not significant with
 three seeds, the partial-unfreezing variants with less data have a single seed, the low-data subsets are single draws, and each perturbation has a single strength. All
