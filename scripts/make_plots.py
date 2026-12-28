@@ -134,7 +134,7 @@ def equal_cost(rows):
     ax.set_ylim(0, 80)
     ax.set_xlim(0, 165)
     ax.legend(loc="lower right", fontsize=8.5)
-    ax.set_title("All 206 demos: line = mean over 3 training seeds, dots = single seeds", loc="left",
+    ax.set_title("All 206 demos: line = mean over 3-4 training seeds, dots = single seeds", loc="left",
                  fontsize=9.5, color=INK2)
     fig.tight_layout()
     save(fig, "equal_cost")

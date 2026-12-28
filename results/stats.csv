@@ -32,3 +32,4 @@ P5 PushT ACT 200k: 8 vs 100 executed actions (exploratory),3,3,31.3,21.7,42.0,0.
 F6 PushT ACT 200k: chunk 16 vs chunk 100 (exploratory),3,3,5.0,-7.0,16.3,0.4194,hierarchical paired bootstrap,,0.4194,Follow-up exploratory (uncorrected)
 "F7 ALOHA dark: SmolVLA frozen, dark vs clean (exploratory)",3,3,5.7,-2.3,14.0,0.1772,hierarchical paired bootstrap,,0.1772,Follow-up exploratory (uncorrected)
 "F8 ALOHA noise: ACT, noise vs clean (exploratory)",3,3,-62.3,-72.0,-51.7,0.0001,hierarchical paired bootstrap,,0.0001,Follow-up exploratory (uncorrected)
+"E1 PushT: SmolVLA vision encoder unfrozen vs everything unfrozen, 3 seeds each (exploratory)",3,3,4.7,-6.0,15.7,0.3972,hierarchical paired bootstrap,,0.3972,PushT exploratory (uncorrected)

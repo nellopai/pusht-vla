@@ -20,7 +20,7 @@ whether the findings depend on the images):
 
 A small pretrained VLA (SmolVLA, 450M) against a classic imitation-learning policy (Diffusion Policy,
 trained from scratch) on PushT, 100 evaluation episodes per checkpoint, the same start positions for every
-policy, up to 3 training seeds.
+policy, up to 4 training seeds.
 
 1. **Who wins depends on what you hold equal, and on how SmolVLA is fine-tuned.** At equal training *steps*,
    SmolVLA wins clearly (all 206 demos, 20k steps: **42% ± 3** vs. **10% ± 4**, 3 seeds each). But a SmolVLA
@@ -36,7 +36,7 @@ policy, up to 3 training seeds.
 3. **An uninformative instruction is load-bearing.** Every PushT demo has the same sentence, yet SmolVLA
    collapses without it (empty instruction: 0%, the env id "PushT-v0": 1%) and loses ~10 points on
    paraphrases (33% on 4 held-out sentences). Training with 10 paraphrases and 10% empty instructions fixes
-   the collapse (empty 34%, "PushT-v0" 32%, original sentence 42%; 2 seeds); the gain on held-out paraphrases
+   the collapse (empty 35%, "PushT-v0" 32%, original sentence 42%; 2 seeds); the gain on held-out paraphrases
    (40% vs. 33%) is not significant after correction.
 4. **Inference settings matter as much as training.** Executing the whole 50-action chunk instead of 8
    drops SmolVLA from 43% to 10%; 5 flow-matching steps instead of 10 cost nothing (43%), 2 steps cost 15
@@ -75,7 +75,7 @@ policy, up to 3 training seeds.
    model is also more robust to pixel noise at test time (67% ± 7 vs. 45% ± 3 for the plain frozen recipe, +22 points).
    Under noise the unfrozen encoder is again the most robust (73% ± 2), as on PushT.
 
-8. **Each task's specialist is weak on the other task.** ACT, built for ALOHA and level with the best policies there
+8. **The ALOHA specialist is weak on PushT.** ACT, built for ALOHA and level with the best policies there
    without blur (75% ± 5), is the weakest policy on PushT: 4% ± 6 at equal steps and 33% ± 8 at equal cost (200k
    steps), against Diffusion Policy's 60% ± 7 (+27 points, significant). Like Diffusion Policy it is still improving
    (21% at 100k steps). Executing its default 100-action chunk open-loop fails on PushT (0-2%); it works only with

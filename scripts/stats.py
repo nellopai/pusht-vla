@@ -24,6 +24,7 @@ Every evaluation uses the same 100 start positions (environment seeds 1000-1099)
     blur-strength sweep and ACT with a 16-action chunk on PushT. Own family and Holm correction; F1 (prediction: blur
     makes frozen SmolVLA more robust to pixel noise) was written into scripts/run_aloha_perturb.sh before the runs.
     F6-F8 are exploratory and uncorrected.
+  - PushT exploratory (E1): vision-only vs fully unfrozen SmolVLA, reported in the paper's text; uncorrected.
 """
 
 import csv
@@ -156,6 +157,10 @@ FOLLOW_UP = [  # name, A runs, B runs (A - B)
     ("F5 PushT equal cost ~140k: DP 140k vs ACT chunk 16 200k",
      seeds("dp_full140k", "140000_n100"), seeds("act_chunk16", "200000_a8_n100", PC)),
 ]
+PUSHT_EXPLORATORY = [
+    ("E1 PushT: SmolVLA vision encoder unfrozen vs everything unfrozen, 3 seeds each (exploratory)",
+     seeds("smolvla_visionft", SM, PC), seeds("smolvla_fullft", SM, PC)),
+]
 FOLLOW_UP_EXPLORATORY = [
     ("F6 PushT ACT 200k: chunk 16 vs chunk 100 (exploratory)",
      seeds("act_chunk16", "200000_a8_n100", PC), seeds("act_full", "200000_a8_n100", PC)),
@@ -199,7 +204,8 @@ def main():
         r["p_holm"] = r["p"]
         rows.append(r)
     for fam_name, comps in (("PushT completion exploratory (uncorrected)", PUSHT_COMPLETION_EXPLORATORY),
-                            ("Follow-up exploratory (uncorrected)", FOLLOW_UP_EXPLORATORY)):
+                            ("Follow-up exploratory (uncorrected)", FOLLOW_UP_EXPLORATORY),
+                            ("PushT exploratory (uncorrected)", PUSHT_EXPLORATORY)):
         for r in run_family(comps, own_seed=True):
             r["family"] = fam_name
             r["p_holm"] = r["p"]
