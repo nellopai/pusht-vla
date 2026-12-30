@@ -161,7 +161,11 @@ comparisons~\citep{holm1979}.
 % ---------------------------------------------------------------- 3
 \section{Experimental setup}
 \label{sec:setup}
-\paragraph{Task and data.}
+We evaluate on two simulated manipulation tasks with very different images: PushT, a 2D pushing task with small
+synthetic top-down images, and the ALOHA transfer cube, a bimanual task with rendered 3D scenes. Most experiments use
+PushT; ALOHA tests which of the findings depend on the images.
+
+\paragraph{First task: PushT.}
 PushT~\citep{chi2023diffusionpolicy} is a 2D simulated manipulation task: a circular agent must push a
 T-shaped block into a fixed target pose. The policy observes a $96\times96$ RGB top-down image and the agent's
 2D position, and outputs the agent's next target position, which a PD controller tracks; control runs at
@@ -169,6 +173,14 @@ T-shaped block into a fixed target pose. The policy observes a $96\times96$ RGB 
 300 steps. We use the \texttt{lerobot/pusht} dataset: 206 human demonstrations with 25{,}650 frames. For the
 low-data experiments we draw random subsets of 21 (10\%) and 103 (50\%) demonstrations with a fixed seed; the
 50\% subset contains the 10\% subset, and both policies train on exactly the same episodes.
+
+\paragraph{Second task: ALOHA transfer cube.}
+The ALOHA transfer-cube task~\citep{zhao2023act} is simulated in MuJoCo: two 6-DoF arms with grippers must pick up a
+cube with the right arm and hand it over to the left. The policy observes one $480\times640$ rendered 3D view from above
+the table and the 14 joint positions, and outputs 14 target joint positions at 50\,Hz; an episode lasts 400 steps and
+succeeds when the cube has been handed over (the simulator's reward reaches its final stage, 4). We use the
+\texttt{lerobot/aloha\_sim\_transfer\_cube\_human} dataset: 50 human demonstrations, 20{,}000 frames, one instruction
+(``Pick up the cube with the right arm and transfer it to the left arm.'').
 
 \begin{figure}[t]
   \centering
@@ -211,7 +223,7 @@ action expert is trained (about 100M trainable parameters); we additionally trai
 model unfrozen (306M), the vision encoder unfrozen (186M) and everything unfrozen (393M). Unless stated otherwise,
 SmolVLA executes 8 actions per chunk, like Diffusion Policy.
 
-\emph{ACT}~\citep{zhao2023act} (52M parameters), the policy introduced with the ALOHA task (described below), encodes
+\emph{ACT}~\citep{zhao2023act} (52M parameters), the policy introduced with the ALOHA task, encodes
 the image with an ImageNet-pretrained ResNet-18 and predicts a chunk of 100 actions with a transformer
 encoder-decoder, trained as a conditional VAE. We use LeRobot's default configuration, tuned for ALOHA, and change
 only the batch size (32, as for the other PushT policies, instead of 8) and the number of executed actions on PushT: 8, like the other policies, instead of all 100 (10\,s open loop at
@@ -236,14 +248,8 @@ always decays over the planned run length, so we compare whole runs, never check
 different length. ACT uses AdamW with a constant learning rate of $10^{-5}$ (LeRobot default); we train it for 200k
 steps, and since its learning rate does not decay, its 20k-step checkpoint is the equal-steps result.
 
-\paragraph{Second task: ALOHA transfer cube.}
-To test whether the findings depend on PushT's images, we repeat the main comparison on the ALOHA transfer-cube
-task~\citep{zhao2023act}, simulated in MuJoCo: two 6-DoF arms with grippers must pick up a cube with the right arm and
-hand it over to the left. The policy observes one $480\times640$ rendered 3D view from above the table and the 14
-joint positions, and outputs 14 target joint positions at 50\,Hz; an episode lasts 400 steps and succeeds when the
-cube has been handed over (the simulator's reward reaches its final stage, 4). We use the
-\texttt{lerobot/aloha\_sim\_transfer\_cube\_human} dataset: 50 human demonstrations, 20{,}000 frames, one instruction
-(``Pick up the cube with the right arm and transfer it to the left arm.''). We compare four policies, three seeds each.
+\paragraph{Policies and training on ALOHA.}
+We repeat the main comparison with four policies, three seeds each.
 \emph{ACT}~\citep{zhao2023act}, the policy ALOHA was introduced with, is trained from scratch with the recipe of
 the LeRobot checkpoint \texttt{lerobot/act\_aloha\_sim\_transfer\_cube\_human} (batch size 8, 100k steps, chunks of
 100 actions), which we also evaluate as a reference. \emph{Diffusion Policy} keeps its PushT architecture; the image
