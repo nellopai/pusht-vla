@@ -347,56 +347,6 @@ far below SmolVLA's 0.060 on all demonstrations at the same number of steps, wit
   \label{fig:data-scaling}
 \end{figure}
 
-\subsection{What limits SmolVLA: the frozen vision encoder}
-\label{sec:frozen}
-SmolVLA's default recipe trains only the action expert and keeps the vision-language backbone frozen. On
-PushT this recipe is also fragile (\cref{tab:frozen}): under Gaussian pixel noise its success collapses to
-$1\%\pm1$, while Diffusion Policy is much less affected ($49\%\pm6$ for the 80k-step runs, 60\% for the
-pretrained model; difference $+48$ points $[+38,+58]$, $p<0.001$). Darker images hurt
-default SmolVLA and Diffusion Policy alike (10--13\%).
-
-To find the cause we unfreeze parts of SmolVLA, with everything else unchanged. Unfreezing the language model
-while keeping the vision encoder frozen changes nothing (38\% clean, 0\% under noise). Unfreezing the vision
-encoder changes everything: with only the vision encoder and the action expert trainable (the vision-only
-variant; together with the fully unfrozen one, the two \emph{adapted} variants), SmolVLA reaches
-$69\%\pm4$ clean, $54\%\pm4$ dark and $61\%\pm9$ noisy over the three seeds evaluated under perturbation ($68\%\pm5$
-clean with a fourth seed, \cref{sec:equal-time}); with everything unfrozen, $65\%\pm6$,
-$54\%\pm4$ and $57\%\pm4$, $+22$ points over the default recipe ($[+10,+34]$, $p=0.006$). Unfreezing the
-language model in addition brings no further gain: the vision-only variant is within noise of the fully unfrozen
-one ($+5$ points $[-6,+16]$ clean, uncorrected $p=0.40$, exploratory; equal under the perturbations), with 207M fewer trainable parameters and
-a cheaper step. A plausible reason is that PushT's single, fixed instruction gives the language model nothing to
-adapt to, while its additional free parameters must be fitted on only 206 demonstrations. The two adapted variants
-give the best results in the study, both clean and perturbed. The pretrained vision encoder, trained on natural images, does not transfer to
-PushT's small synthetic images until it is adapted; once adapted, it is also robust to perturbations it never
-saw. The adapted encoder also helps with less data: with 103 demonstrations the vision-only variant reaches 49\%
-(one seed), against $33\%\pm10$ for frozen SmolVLA and $12\%\pm3$ for Diffusion Policy; with 21 demonstrations it
-still fails (2\%). The price is memory and compute: vision-encoder fine-tuning needs 14.8\,GiB of GPU memory at
-batch size 32 (it does not fit the 8\,GB laptop GPU), and each step costs about $1.7\times$ a step of the default
-recipe (\cref{sec:equal-time}).
-
-\begin{table}[t]
-  \centering
-  \small\setlength{\tabcolsep}{4pt}
-  \caption{Which part of SmolVLA to train, and robustness to test-time perturbations never seen in training.
-  Success rate (\%) after 20k steps (Diffusion Policy: 80k steps, and the pretrained reference), all 206
-  demonstrations, mean $\pm$ standard deviation over training seeds (number of seeds in brackets; a fourth
-  vision-only seed, evaluated clean only, is included in \cref{tab:equal-cost}).}
-  \label{tab:frozen}
-  \begin{tabular}{lrccc}
-    \toprule
-    Policy & Trainable & Clean & Dark ($\times0.6$) & Noise ($\sigma=25$) \\
-    \midrule
-    SmolVLA, action expert only (default) (3) & 100M & $42\pm3$ & $12\pm6$ & $1\pm1$ \\
-    SmolVLA, + language model (1)             & 306M & 38 & 21 & 0 \\
-    SmolVLA, + vision encoder (3)             & 186M & $\mathbf{69\pm4}$ & $\mathbf{54\pm4}$ & $\mathbf{61\pm9}$ \\
-    SmolVLA, everything unfrozen (3)          & 393M & $65\pm6$ & $\mathbf{54\pm4}$ & $57\pm4$ \\
-    \midrule
-    Diffusion Policy, from scratch, 80k steps (3) & 263M & $57\pm10$ & $10\pm7$ & $49\pm6$ \\
-    Diffusion Policy, pretrained (1)              & 263M & 63 & 13 & 60 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
 \subsection{Equal training cost}
 \label{sec:equal-time}
 Training steps are not a fair currency: a SmolVLA step is more expensive than a Diffusion Policy step, and the
@@ -408,8 +358,8 @@ better than hours. To cover equal budgets we train Diffusion Policy for 140k ste
 and ACT for 200k steps, each with its learning-rate schedule over the full run.
 
 \Cref{fig:equal-cost} and \cref{tab:equal-cost} compare the five policies at about 70k and 140k step equivalents
-(about 1.4 and 2.8 hours on the 48\,GB GPU). At both budgets the two SmolVLA variants with an adapted vision encoder
-are ahead. Diffusion Policy and frozen SmolVLA are level at 70k equivalents ($39\%\pm2$ vs.\ $41\%\pm4$), and
+(about 1.4 and 2.8 hours on the 48\,GB GPU). At both budgets the two SmolVLA variants whose vision encoder is trained as well (only the vision
+encoder and the action expert, the vision-only variant, or everything unfrozen) are ahead. Diffusion Policy and frozen SmolVLA are level at 70k equivalents ($39\%\pm2$ vs.\ $41\%\pm4$), and
 Diffusion Policy is ahead at 140k: there the vision-only variant reaches $68\%\pm5$ and Diffusion Policy $60\%\pm7$
 (four seeds each), frozen SmolVLA $45\%\pm6$ (three seeds). Neither gap at 140k is significant after Holm correction (vision-only vs.\
 Diffusion Policy $+8$ points $[-3,+19]$, Holm-corrected $p=0.32$; Diffusion Policy vs.\ frozen SmolVLA $+15$
@@ -458,6 +408,56 @@ Diffusion Policy at equal cost ($+22$ points $[+11,+33]$, Holm-corrected $p=0.00
     SmolVLA, frozen (default recipe)        & $41\pm4$ \;(20k; 77) & $45\pm6$ \;(40k; 154) \\
     SmolVLA, vision encoder unfrozen        & $55\pm3$ \;(10k; 67) & $\mathbf{68\pm5}$ \;(20k; 134) \\
     SmolVLA, everything unfrozen            & $\mathbf{57\pm6}$ \;(10k; 71) & $65\pm6$ \;(20k; 141) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{What limits SmolVLA: the frozen vision encoder}
+\label{sec:frozen}
+SmolVLA's default recipe trains only the action expert and keeps the vision-language backbone frozen. On
+PushT this recipe is also fragile (\cref{tab:frozen}): under Gaussian pixel noise its success collapses to
+$1\%\pm1$, while Diffusion Policy is much less affected ($49\%\pm6$ for the 80k-step runs, 60\% for the
+pretrained model; difference $+48$ points $[+38,+58]$, $p<0.001$). Darker images hurt
+default SmolVLA and Diffusion Policy alike (10--13\%).
+
+To find the cause we unfreeze parts of SmolVLA, with everything else unchanged. Unfreezing the language model
+while keeping the vision encoder frozen changes nothing (38\% clean, 0\% under noise). Unfreezing the vision
+encoder changes everything: with only the vision encoder and the action expert trainable (the vision-only
+variant; together with the fully unfrozen one, the two \emph{adapted} variants), SmolVLA reaches
+$69\%\pm4$ clean, $54\%\pm4$ dark and $61\%\pm9$ noisy over the three seeds evaluated under perturbation ($68\%\pm5$
+clean with a fourth seed, \cref{sec:equal-time}); with everything unfrozen, $65\%\pm6$,
+$54\%\pm4$ and $57\%\pm4$, $+22$ points over the default recipe ($[+10,+34]$, $p=0.006$). Unfreezing the
+language model in addition brings no further gain: the vision-only variant is within noise of the fully unfrozen
+one ($+5$ points $[-6,+16]$ clean, uncorrected $p=0.40$, exploratory; equal under the perturbations), with 207M fewer trainable parameters and
+a cheaper step. A plausible reason is that PushT's single, fixed instruction gives the language model nothing to
+adapt to, while its additional free parameters must be fitted on only 206 demonstrations. The two adapted variants
+give the best results in the study, both clean and perturbed. The pretrained vision encoder, trained on natural images, does not transfer to
+PushT's small synthetic images until it is adapted; once adapted, it is also robust to perturbations it never
+saw. The adapted encoder also helps with less data: with 103 demonstrations the vision-only variant reaches 49\%
+(one seed), against $33\%\pm10$ for frozen SmolVLA and $12\%\pm3$ for Diffusion Policy; with 21 demonstrations it
+still fails (2\%). The price is memory and compute: vision-encoder fine-tuning needs 14.8\,GiB of GPU memory at
+batch size 32 (it does not fit the 8\,GB laptop GPU), and each step costs about $1.7\times$ a step of the default
+recipe (\cref{sec:equal-time}).
+
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{Which part of SmolVLA to train, and robustness to test-time perturbations never seen in training.
+  Success rate (\%) after 20k steps (Diffusion Policy: 80k steps, and the pretrained reference), all 206
+  demonstrations, mean $\pm$ standard deviation over training seeds (number of seeds in brackets; a fourth
+  vision-only seed, evaluated clean only, is included in \cref{tab:equal-cost}).}
+  \label{tab:frozen}
+  \begin{tabular}{lrccc}
+    \toprule
+    Policy & Trainable & Clean & Dark ($\times0.6$) & Noise ($\sigma=25$) \\
+    \midrule
+    SmolVLA, action expert only (default) (3) & 100M & $42\pm3$ & $12\pm6$ & $1\pm1$ \\
+    SmolVLA, + language model (1)             & 306M & 38 & 21 & 0 \\
+    SmolVLA, + vision encoder (3)             & 186M & $\mathbf{69\pm4}$ & $\mathbf{54\pm4}$ & $\mathbf{61\pm9}$ \\
+    SmolVLA, everything unfrozen (3)          & 393M & $65\pm6$ & $\mathbf{54\pm4}$ & $57\pm4$ \\
+    \midrule
+    Diffusion Policy, from scratch, 80k steps (3) & 263M & $57\pm10$ & $10\pm7$ & $49\pm6$ \\
+    Diffusion Policy, pretrained (1)              & 263M & 63 & 13 & 60 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -581,6 +581,29 @@ at 50\,Hz) instead of 40 (0.8\,s) costs SmolVLA 16 points, frozen ($59\%\pm9$ vs
 unfrozen alike ($60\%\pm2$ vs.\ $76\%\pm1$). With 8 actions the policy replans 50 times per episode instead of 10, and
 its successive chunks need not agree; executing the duration that worked on PushT transfers, the step count does not.
 
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{ALOHA transfer cube (50 demonstrations, 100 evaluation episodes on fixed start positions). Success rate (\%)
+  per training seed and mean $\pm$ standard deviation; training cost per run measured alone on the 48\,GB GPU. ACT and
+  Diffusion Policy are trained from scratch; the 40k and 60k Diffusion Policy rows are checkpoints of one 60k-step
+  schedule. SmolVLA executes 40 actions per chunk (in brackets: 8 actions).}
+  \label{tab:aloha}
+  \begin{tabular}{lcccr}
+    \toprule
+    Policy & Steps & Seeds 1000/2000/3000 & Mean & Cost (s) \\
+    \midrule
+    ACT                              & 100k & 79 / 70 / 76 & $75\pm5$ & 6{,}700 \\
+    ACT, LeRobot reference           & 100k & 77           & 77       & -- \\
+    Diffusion Policy                 & 20k  & 61 / 59 / 65 & $62\pm3$ & 3{,}000 \\
+    Diffusion Policy                 & 40k  & 72 / 64 / 65 & $67\pm4$ & 6{,}100 \\
+    Diffusion Policy                 & 60k  & 77 / 59 / 58 & $65\pm11$ & 9{,}100 \\
+    SmolVLA, frozen (default)        & 20k  & 74 / 75 / 74 & $74\pm1$ \;($59\pm9$) & 5{,}500 \\
+    SmolVLA, vision encoder unfrozen & 20k  & 75 / 75 / 77 & $\mathbf{76\pm1}$ \;($60\pm2$) & 9{,}600 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
 \subsection{Image domain, not resolution}
 \label{sec:aloha-domain}
 The two tasks differ in more than their images (3D vs.\ 2D, 14 vs.\ 2 action dimensions, 50 vs.\ 206 demonstrations,
@@ -592,9 +615,21 @@ $89\%\pm2$; $-7$ points $[-15,+1]$, $p=0.53$). The frozen-encoder limitation fou
 of image size but of what the images show: on rendered 3D scenes closer to the encoder's pretraining data, the frozen
 recipe matches the task-specific specialist, and adapting the encoder is unnecessary.
 
-\subsection{Why low resolution helps: fine detail, not image size}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\linewidth]{aloha_resolution.pdf}
+  \caption{Frozen SmolVLA on ALOHA transfer cube: success rate for each combination of training and test images
+  (bar: mean of three training seeds; dots: single seeds; 100 episodes each, 40 actions per chunk). $72\times96$
+  images are downsampled from the $480\times640$ renders before SmolVLA's resize to $512\times512$; the blur
+  ($\sigma=2.5$\,px) is applied in training and evaluation; the AV1 round trip uses the dataset's encoder settings;
+  pixel noise ($\sigma=0.02$) is added in training only.}
+  \label{fig:aloha-res}
+\end{figure}
+
+\subsection{Blurring the input helps the frozen encoder}
 \label{sec:aloha-blur}
-Unexpectedly, the frozen recipe is better at low resolution than at full resolution ($89\%\pm2$ vs.\ $74\%\pm1$;
+Blurring the input, in training and evaluation alike, raises frozen SmolVLA from 74\% to 89\%. We arrived at it
+through an unexpected observation: the frozen recipe is better at low resolution than at full resolution ($89\%\pm2$ vs.\ $74\%\pm1$;
 $+15$ points $[+7,+23]$, $p<0.001$; exploratory, \cref{fig:aloha-res}). Three observations narrow down why.
 (i)~The gain comes from training, not from the test images: swapping the resolution between training and evaluation
 hurts in both directions ($49\%\pm4$ and $10\%\pm4$). (ii)~Low resolution loses no task information: a linear probe
@@ -661,39 +696,7 @@ its success in the dark; Diffusion Policy, which trains with random crops, is un
   \end{tabular}
 \end{table}
 
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=0.8\linewidth]{aloha_resolution.pdf}
-  \caption{Frozen SmolVLA on ALOHA transfer cube: success rate for each combination of training and test images
-  (bar: mean of three training seeds; dots: single seeds; 100 episodes each, 40 actions per chunk). $72\times96$
-  images are downsampled from the $480\times640$ renders before SmolVLA's resize to $512\times512$; the blur
-  ($\sigma=2.5$\,px) is applied in training and evaluation; the AV1 round trip uses the dataset's encoder settings;
-  pixel noise ($\sigma=0.02$) is added in training only.}
-  \label{fig:aloha-res}
-\end{figure}
 
-\begin{table}[t]
-  \centering
-  \small\setlength{\tabcolsep}{4pt}
-  \caption{ALOHA transfer cube (50 demonstrations, 100 evaluation episodes on fixed start positions). Success rate (\%)
-  per training seed and mean $\pm$ standard deviation; training cost per run measured alone on the 48\,GB GPU. ACT and
-  Diffusion Policy are trained from scratch; the 40k and 60k Diffusion Policy rows are checkpoints of one 60k-step
-  schedule. SmolVLA executes 40 actions per chunk (in brackets: 8 actions).}
-  \label{tab:aloha}
-  \begin{tabular}{lcccr}
-    \toprule
-    Policy & Steps & Seeds 1000/2000/3000 & Mean & Cost (s) \\
-    \midrule
-    ACT                              & 100k & 79 / 70 / 76 & $75\pm5$ & 6{,}700 \\
-    ACT, LeRobot reference           & 100k & 77           & 77       & -- \\
-    Diffusion Policy                 & 20k  & 61 / 59 / 65 & $62\pm3$ & 3{,}000 \\
-    Diffusion Policy                 & 40k  & 72 / 64 / 65 & $67\pm4$ & 6{,}100 \\
-    Diffusion Policy                 & 60k  & 77 / 59 / 58 & $65\pm11$ & 9{,}100 \\
-    SmolVLA, frozen (default)        & 20k  & 74 / 75 / 74 & $74\pm1$ \;($59\pm9$) & 5{,}500 \\
-    SmolVLA, vision encoder unfrozen & 20k  & 75 / 75 / 77 & $\mathbf{76\pm1}$ \;($60\pm2$) & 9{,}600 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
 
 % ---------------------------------------------------------------- 5
 \section{Discussion and limitations}
