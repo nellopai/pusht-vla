@@ -414,30 +414,25 @@ Diffusion Policy at equal cost ($+22$ points $[+11,+33]$, Holm-corrected $p=0.00
 
 \subsection{What limits SmolVLA: the frozen vision encoder}
 \label{sec:frozen}
-SmolVLA's default recipe trains only the action expert and keeps the vision-language backbone frozen. On
-PushT this recipe is also fragile (\cref{tab:frozen}): under Gaussian pixel noise its success collapses to
-$1\%\pm1$, while Diffusion Policy is much less affected ($49\%\pm6$ for the 80k-step runs, 60\% for the
-pretrained model; difference $+48$ points $[+38,+58]$, $p<0.001$). Darker images hurt
-default SmolVLA and Diffusion Policy alike (10--13\%).
+The pretrained vision encoder, trained on natural images, does not transfer to PushT's small synthetic images until
+it is adapted. Once adapted, it gives the best policies in the study, is robust to perturbations it never saw, and
+helps with fewer demonstrations (\cref{tab:frozen}).
 
-To find the cause we unfreeze parts of SmolVLA, with everything else unchanged. Unfreezing the language model
-while keeping the vision encoder frozen changes nothing (38\% clean, 0\% under noise). Unfreezing the vision
-encoder changes everything: with only the vision encoder and the action expert trainable (the vision-only
-variant; together with the fully unfrozen one, the two \emph{adapted} variants), SmolVLA reaches
-$69\%\pm4$ clean, $54\%\pm4$ dark and $61\%\pm9$ noisy over the three seeds evaluated under perturbation ($68\%\pm5$
-clean with a fourth seed, \cref{sec:equal-time}); with everything unfrozen, $65\%\pm6$,
-$54\%\pm4$ and $57\%\pm4$, $+22$ points over the default recipe ($[+10,+34]$, $p=0.006$). Unfreezing the
-language model in addition brings no further gain: the vision-only variant is within noise of the fully unfrozen
-one ($+5$ points $[-6,+16]$ clean, uncorrected $p=0.40$, exploratory; equal under the perturbations), with 207M fewer trainable parameters and
-a cheaper step. A plausible reason is that PushT's single, fixed instruction gives the language model nothing to
-adapt to, while its additional free parameters must be fitted on only 206 demonstrations. The two adapted variants
-give the best results in the study, both clean and perturbed. The pretrained vision encoder, trained on natural images, does not transfer to
-PushT's small synthetic images until it is adapted; once adapted, it is also robust to perturbations it never
-saw. The adapted encoder also helps with less data: with 103 demonstrations the vision-only variant reaches 49\%
-(one seed), against $33\%\pm10$ for frozen SmolVLA and $12\%\pm3$ for Diffusion Policy; with 21 demonstrations it
-still fails (2\%). The price is memory and compute: vision-encoder fine-tuning needs 14.8\,GiB of GPU memory at
-batch size 32 (it does not fit the 8\,GB laptop GPU), and each step costs about $1.7\times$ a step of the default
-recipe (\cref{sec:equal-time}).
+\paragraph{Which part to unfreeze.} With everything else unchanged, we unfreeze parts of SmolVLA. Unfreezing the
+language model changes nothing (38\%). Unfreezing the vision encoder raises success from 42\% to $69\%\pm4$ (vision
+encoder and action expert trainable, the vision-only variant) and $65\%\pm6$ (everything unfrozen; $+22$ points over
+the default, $[+10,+34]$, $p=0.006$); we call these the two \emph{adapted} variants. The language model adds nothing
+on top (vision-only vs.\ fully unfrozen $+5$ points $[-6,+16]$, uncorrected $p=0.40$, exploratory), with 207M fewer
+trainable parameters, plausibly because PushT's single, fixed instruction gives it nothing to adapt to.
+
+\paragraph{Robustness.} The default recipe is fragile: under Gaussian pixel noise its success collapses to $1\%\pm1$,
+while Diffusion Policy keeps $49\%\pm6$ ($+48$ points $[+38,+58]$, $p<0.001$); darker images hurt both (10--13\%).
+The adapted variants keep 54--61\% under both perturbations, although they never saw them in training.
+
+\paragraph{Less data, more compute.} With 103 demonstrations the vision-only variant reaches 49\% (one seed), against
+$33\%\pm10$ for frozen SmolVLA and $12\%\pm3$ for Diffusion Policy; with 21 it still fails (2\%). The price is
+memory and compute: 14.8\,GiB of GPU memory at batch size 32, more than the 8\,GB laptop GPU, and $1.7\times$ the
+cost per step of the default recipe (\cref{sec:equal-time}).
 
 \begin{table}[t]
   \centering
@@ -465,26 +460,29 @@ recipe (\cref{sec:equal-time}).
 \subsection{Instructions}
 \label{sec:instructions}
 Every PushT demonstration carries the same instruction, so the text contains no information about the task.
-It is nevertheless load-bearing (\cref{tab:instructions}). With the training sentence the default SmolVLA
-reaches 43\%; with an empty instruction 0\%, and with the environment identifier ``PushT-v0'' 1\%, although
-image and state are identical. Paraphrases mostly work but cost about ten points (33\% on average over four
-held-out sentences). The reason is architectural: inside the language model the image tokens attend to the
-text tokens, so a different instruction changes the visual features the action expert relies on. This is a
-deployment pitfall, not a curiosity: in our first evaluations LeRobot's vector environment silently passed the
-environment identifier as instruction, because the PushT environment defines none, and SmolVLA scored close to
-0\% until we traced the cause.
+SmolVLA nevertheless depends on it: changing the sentence at test time can make it fail, and training with varied
+instructions removes most of this dependence (\cref{tab:instructions}).
 
-The standard remedy from language modelling is to vary the prompt during training. We fine-tune SmolVLA
-again with the same data and budget, but each training sample receives one of ten paraphrases, or an empty
-instruction with probability 0.1 (analogous to condition dropout in classifier-free guidance). Images, states
-and actions are unchanged. This removes the collapse (empty instruction 35\%, ``PushT-v0'' 32\%) at no
-significant cost on the original sentence (42\%, two seeds). On the four held-out paraphrases, which were never
-used in training, the gain for seed 1000 ($+7$ points $[+1,+13]$, uncorrected McNemar $p=0.03$) is not significant after Holm
-correction ($p=0.12$).
-On a single task the model most likely learns to rely \emph{less} on the text rather than to understand it
-better; in a multi-task setting, instruction augmentation would have to coexist with actually using the
-instruction. The same sensitivity can be exploited deliberately: \citet{buhler2026imperio} plant a trigger word
-in a few poisoned SmolVLA episodes and drive success to 0\%.
+\paragraph{The instruction is load-bearing.} With the training sentence the default SmolVLA reaches 43\%; with an
+empty instruction 0\%, and with the environment identifier ``PushT-v0'' 1\%, although image and state are
+identical. Paraphrases mostly work but cost about ten points (33\% on average over four held-out sentences). The
+reason is architectural: inside the language model the image tokens attend to the text tokens, so a different
+instruction changes the visual features the action expert relies on.
+
+\paragraph{A deployment pitfall.} This is not a curiosity: in our first evaluations LeRobot's vector environment
+silently passed the environment identifier as instruction, because the PushT environment defines none, and SmolVLA
+scored close to 0\% until we traced the cause. The same sensitivity can be exploited deliberately:
+\citet{buhler2026imperio} plant a trigger word in a few poisoned SmolVLA episodes and drive success to 0\%.
+
+\paragraph{Remedy: varied instructions in training.} The standard remedy from language modelling is to vary the
+prompt during training. We fine-tune SmolVLA again with the same data and budget, but each training sample
+receives one of ten paraphrases, or an empty instruction with probability 0.1 (analogous to condition dropout in
+classifier-free guidance); images, states and actions are unchanged. This removes the collapse (empty instruction
+35\%, ``PushT-v0'' 32\%) at no significant cost on the original sentence (42\%, two seeds). On the four held-out
+paraphrases, never used in training, the gain for seed 1000 ($+7$ points $[+1,+13]$, uncorrected McNemar $p=0.03$)
+is not significant after Holm correction ($p=0.12$). On a single task the model most likely learns to rely
+\emph{less} on the text rather than to understand it better; in a multi-task setting, instruction augmentation
+would have to coexist with actually using the instruction.
 
 \begin{table}[t]
   \centering
@@ -506,30 +504,31 @@ in a few poisoned SmolVLA episodes and drive success to 0\%.
 
 \subsection{Inference settings and latency}
 \label{sec:inference}
-Several settings that require no retraining change the results as much as the training choices above
-(\cref{tab:inference}). Executing SmolVLA's whole 50-action chunk before replanning, its configured default,
-drops success from 43\% (8 executed actions) to 10\%: open-loop execution for five seconds is too long on this
-contact-rich task. Halving the flow-matching steps from 10 to 5 costs nothing (43\%), while 2 steps cost 15
-points: the learned flow is close to straight, but not straight enough for two Euler steps. For Diffusion
-Policy, replacing the 100-step DDPM sampler by DDIM~\citep{song2021ddim} with 10 steps leaves success unchanged
-within noise (61\% vs.\ 63\%; McNemar $p=0.87$, although the interval $[-14,+10]$ does not exclude a moderate
-loss).
+Settings that require no retraining change the results as much as the training choices above, and they decide
+the inference cost (\cref{tab:inference}). With default settings SmolVLA looks faster than Diffusion Policy; once
+both are tuned, they are equally fast on the GPU, and on the CPU only Diffusion Policy is fast enough.
 
-These settings decide the inference cost. We time one action chunk at batch size~1 on the laptop GPU and on the
-CPU limited to four threads, as a proxy for an edge computer (\cref{tab:inference}). A chunk must take less than
-800\,ms to keep up with 8 executed actions at 10\,Hz. With its default sampler Diffusion Policy needs 2.0\,s on
-the GPU and misses this budget, while SmolVLA needs 0.7\,s. Once the step counts of both are tuned, the picture
-changes: with DDIM and 10 steps Diffusion Policy needs 212\,ms on the GPU, and SmolVLA with 5 flow steps 263\,ms,
-both at unchanged success. On the CPU, however, only Diffusion Policy with DDIM meets the budget (530\,ms, against
-5.4\,s for SmolVLA), because SmolVLA's single pass through the vision-language model dominates its cost there.
-SmolVLA's apparent speed advantage in the default configuration was therefore an artefact of Diffusion Policy's
-default sampler.
+\paragraph{Settings without retraining.} Executing SmolVLA's whole 50-action chunk before replanning, its configured
+default, drops success from 43\% (8 executed actions) to 10\%: open-loop execution for five seconds is too long on
+this contact-rich task. Halving the flow-matching steps from 10 to 5 costs nothing (43\%), while 2 steps cost 15
+points: the learned flow is close to straight, but not straight enough for two Euler steps. For Diffusion Policy,
+replacing the 100-step DDPM sampler by DDIM~\citep{song2021ddim} with 10 steps leaves success unchanged within
+noise (61\% vs.\ 63\%; McNemar $p=0.87$, although the interval $[-14,+10]$ does not exclude a moderate loss).
 
-FLOPs do not predict these timings. A profile of one chunk on the GPU shows that SmolVLA launches about 14{,}000
-small kernels and keeps the GPU busy for only 13\% of the wall time: at batch size~1 it is limited by kernel
-launch and Python overhead. Diffusion Policy keeps the GPU busy, but 54\% of its GPU time goes to cuDNN
-memory-layout conversions rather than convolutions; enabling \texttt{cudnn.benchmark} does not remove them.
-Both policies would benefit from compilation or export (\texttt{torch.compile}, TensorRT), and SmolVLA from
+\paragraph{Latency.} We time one action chunk at batch size~1 on the laptop GPU and on the CPU limited to four
+threads, as a proxy for an edge computer. A chunk must take less than 800\,ms to keep up with 8 executed actions at
+10\,Hz. With its default sampler Diffusion Policy needs 2.0\,s on the GPU and misses this budget, while SmolVLA
+needs 0.7\,s. Once the step counts of both are tuned, Diffusion Policy with DDIM and 10 steps needs 212\,ms on the
+GPU and SmolVLA with 5 flow steps 263\,ms, both at unchanged success. On the CPU only Diffusion Policy with DDIM
+meets the budget (530\,ms, against 5.4\,s for SmolVLA), because SmolVLA's single pass through the vision-language
+model dominates its cost there. SmolVLA's apparent speed advantage in the default configuration was therefore an
+artefact of Diffusion Policy's default sampler.
+
+\paragraph{FLOPs do not predict latency.} A profile of one chunk on the GPU shows that SmolVLA launches about
+14{,}000 small kernels and keeps the GPU busy for only 13\% of the wall time: at batch size~1 it is limited by
+kernel launch and Python overhead. Diffusion Policy keeps the GPU busy, but 54\% of its GPU time goes to cuDNN
+memory-layout conversions rather than convolutions; enabling \texttt{cudnn.benchmark} does not remove them. Both
+policies would benefit from compilation or export (\texttt{torch.compile}, TensorRT), and SmolVLA from
 asynchronous inference~\citep{shukor2025smolvla}, which overlaps the computation of the next chunk with the
 execution of the current one. bf16 helps little for either policy.
 
