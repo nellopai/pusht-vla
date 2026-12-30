@@ -627,41 +627,65 @@ recipe matches the task-specific specialist, and adapting the encoder is unneces
 
 \subsection{Blurring the input helps the frozen encoder}
 \label{sec:aloha-blur}
-Blurring the input, in training and evaluation alike, raises frozen SmolVLA from 74\% to 89\%. We arrived at it
-through an unexpected observation: the frozen recipe is better at low resolution than at full resolution ($89\%\pm2$ vs.\ $74\%\pm1$;
-$+15$ points $[+7,+23]$, $p<0.001$; exploratory, \cref{fig:aloha-res}). Three observations narrow down why.
-(i)~The gain comes from training, not from the test images: swapping the resolution between training and evaluation
-hurts in both directions ($49\%\pm4$ and $10\%\pm4$). (ii)~Low resolution loses no task information: a linear probe
-on the frozen image features, cross-validated across demonstrations, predicts the 14 joint positions equally well at
-both resolutions (held-out $R^2=0.88$ and $0.89$; actions $0.85$ and $0.86$). (iii)~At full resolution the frozen
-features are dominated by fine pixel detail: Gaussian pixel noise of $\sigma=0.02$ moves them $1.6\times$ as far as
-0.1\,s of real motion (median cosine distance), at low resolution only $0.2\times$.
+Blurring the input, in training and evaluation alike, raises frozen SmolVLA from 74\% to 89\%
+(\cref{tab:aloha-blur}). The blur removes fine pixel detail that dominates the frozen features but carries no
+task information.
 
-This suggests that what helps is removing fine detail, not reducing the image size. We test it directly with a
-Gaussian blur at full resolution, applied identically in training and evaluation, with $\sigma=2.5$\,px chosen before
-the runs so that its half-power frequency matches the Nyquist frequency of $72\times96$. At the feature level the blur
-behaves like the downsampling (noise moves the features $0.3\times$ as far as real motion; probes unchanged, $R^2=0.89$
-and $0.86$). In closed loop it reproduces the full gain while keeping the $480\times640$ pixel grid: $89\%\pm2$
-($87/89/91$; $+15$ points $[+7,+23]$, Holm-corrected $p=0.004$, planned before the runs). The width is not critical:
-half and double the width give $86\%\pm3$ ($\sigma=1.25$\,px; $+11$ points $[+3,+20]$, $p=0.012$) and $88\%\pm2$
-($\sigma=5$\,px; $+14$ $[+5,+23]$, $p=0.004$), so most of the gain appears with the weakest blur and then levels off.
-Two alternatives do not.
-Pixel-noise augmentation during training ($\sigma=0.02$, also fixed beforehand), the usual remedy for sensitivity to
-small input changes, adds such detail instead of removing it and does not help ($68\%\pm3$; $-7$ points $[-15,+2]$,
-$p=0.64$). On PushT, whose $96\times96$ images are already at the resolution this filter keeps, the same rule scaled
-to the image width ($\sigma=0.375$\,px) has no effect, as predicted before the runs: $44\%\pm2$ vs.\ $42\%\pm3$ at 20k
-steps and $47\%\pm6$ vs.\ $45\%\pm6$ at 40k ($+1$ $[-9,+12]$ and $+2$ $[-10,+15]$ points, both $p=1.0$). A mismatch
-between the dataset's video codec and the simulator's raw renders is not the cause either: the
-demonstrations are stored as AV1 video, and the codec round trip, invisible in pixels (mean change $0.4/255$), moves
-full-resolution features $0.8\times$ as far as real motion, but applying it to the test images, which removes the
-mismatch, leaves success unchanged ($76\%\pm2$; $+2$ points $[-5,+9]$, $p=0.57$, exploratory). This is in line with
-the finding that vision models rely on high-frequency components humans barely
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{Frozen SmolVLA on ALOHA transfer cube with different image treatments, applied in training and evaluation
+  (codec round trip: evaluation only). Success rate (\%), mean $\pm$ standard deviation over three training seeds,
+  100 episodes each; difference to full resolution with 95\% interval, paired over seeds and start positions.
+  $p$: Holm-corrected, except where marked exploratory (expl.).}
+  \label{tab:aloha-blur}
+  \begin{tabular}{lccc}
+    \toprule
+    Images & Success & Difference & $p$ \\
+    \midrule
+    Full resolution, $480\times640$ (default)        & $74\pm1$ & --- & --- \\
+    Low resolution, $72\times96$                     & $\mathbf{89\pm2}$ & $+15\;[+7,+23]$ & $<0.001$ (expl.) \\
+    Blur, $\sigma=1.25$\,px                          & $86\pm3$ & $+11\;[+3,+20]$ & $0.012$ \\
+    Blur, $\sigma=2.5$\,px (planned)                 & $\mathbf{89\pm2}$ & $+15\;[+7,+23]$ & $0.004$ \\
+    Blur, $\sigma=5$\,px                             & $88\pm2$ & $+14\;[+5,+23]$ & $0.004$ \\
+    \midrule
+    Pixel-noise augmentation, $\sigma=0.02$          & $68\pm3$ & $-7\;[-15,+2]$ & $0.64$ \\
+    Codec round trip on the test images              & $76\pm2$ & $+2\;[-5,+9]$ & $0.57$ (expl.) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{How we found it.} By accident: the frozen recipe is better at low resolution than at full resolution
+(\cref{tab:aloha-blur,fig:aloha-res}). Three observations narrow down why. (i)~The gain comes from training, not
+from the test images: swapping the resolution between training and evaluation hurts in both directions ($49\%$ and
+$10\%$). (ii)~Low resolution loses no task information: a linear probe on the frozen image features, cross-validated
+across demonstrations, predicts the 14 joint positions equally well at both resolutions (held-out $R^2=0.88$ and
+$0.89$). (iii)~At full resolution the frozen features are dominated by fine pixel detail: Gaussian pixel noise of
+$\sigma=0.02$ moves them $1.6\times$ as far as 0.1\,s of real motion (median cosine distance), at low resolution only $0.2\times$.
+
+\paragraph{The blur test.} This suggests that what helps is removing fine detail, not reducing the image size. We
+test it with a Gaussian blur at full resolution, $\sigma=2.5$\,px, chosen before the runs so that its half-power
+frequency matches the Nyquist frequency of $72\times96$. At the feature level the blur behaves like the downsampling
+(noise moves the features $0.3\times$ as far as real motion; probes unchanged). In closed loop it reproduces the full
+gain while keeping the $480\times640$ pixel grid ($+15$ points, planned before the runs). The width is not critical:
+half and double the width give $+11$ and $+14$ points, so most of the gain appears with the weakest blur.
+
+\paragraph{What does not explain it.} Pixel-noise augmentation, the usual remedy for sensitivity to small input
+changes, adds such detail instead of removing it and does not help. Nor does a mismatch between the dataset's video
+codec and the simulator's raw renders: the AV1 round trip, invisible in pixels (mean change $0.4/255$), moves full-resolution features
+$0.8\times$ as far as real motion, but applying it to the test images, which removes the mismatch, leaves success
+unchanged.
+
+\paragraph{A prediction confirmed on PushT.} PushT's $96\times96$ images are already at the resolution this filter
+keeps, so we predicted before the runs that the same rule, scaled to the image width ($\sigma=0.375$\,px), would have
+no effect. It has none: $44\%\pm2$ vs.\ $42\%\pm3$ at 20k steps and $47\%\pm6$ vs.\ $45\%\pm6$ at 40k (both $p=1.0$).
+
+\paragraph{Interpretation.} Vision models rely on high-frequency components humans barely
 perceive~\citep{wang2020highfrequency}. Gaussian augmentation reduces that sensitivity when the encoder is trained
-with it~\citep{yin2019fourier}; with a frozen encoder it cannot, because the encoder cannot learn to suppress the
-noise, so the action expert only sees noisier features. With a frozen encoder
-and 50 demonstrations, the action expert does better when the image features carry only the coarse scene layout;
-since the fine detail varies with the exact rendering but carries no information the probe needs, it is a plausible
-source of the errors that accumulate in closed loop.
+with it~\citep{yin2019fourier}; with a frozen encoder it cannot, so the action expert only sees noisier features.
+With a frozen encoder and 50 demonstrations, the action expert does better when the image features carry only the
+coarse scene layout; since the fine detail varies with the exact rendering but carries no information the probe
+needs, it is a plausible source of the errors that accumulate in closed loop.
 
 \subsection{Robustness}
 \label{sec:aloha-robust}
