@@ -33,9 +33,10 @@
 
 % ---------------------------------------------------------------- abstract
 \begin{abstract}
-Small vision-language-action (VLA) models are designed for one task, a few hundred demonstrations and a consumer GPU.
-We test whether they pay off there, comparing SmolVLA (450M parameters) with Diffusion Policy and ACT trained from
-scratch on two simulated tasks, PushT and ALOHA transfer cube, with up to four training seeds, shared evaluation
+Vision-language-action (VLA) models promise general robot policies built on pretrained vision-language models, and
+small ones such as SmolVLA (450M parameters) are built to be fine-tuned and run on a single consumer GPU. Many
+practitioners, however, need one narrow task learned from a few hundred demonstrations. We test whether a small VLA
+pays off there, comparing SmolVLA with Diffusion Policy and ACT trained from scratch on two simulated tasks, PushT and ALOHA transfer cube, with up to four training seeds, shared evaluation
 start positions and paired significance tests. Three findings stand out. First, the ranking depends on what is held
 equal: at equal training steps SmolVLA wins clearly on PushT (42\% vs.\ 10\% success), while at equal training compute
 its default recipe falls behind Diffusion Policy (45\% vs.\ 60\%, not significant). Second, the frozen vision encoder
