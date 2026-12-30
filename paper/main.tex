@@ -33,26 +33,17 @@
 
 % ---------------------------------------------------------------- abstract
 \begin{abstract}
-Vision-language-action (VLA) models promise general robot policies built on pretrained vision-language
-models, but most results come from large GPUs, large datasets and multi-task benchmarks. We ask what a small
-pretrained VLA is worth on a single narrow task with a consumer GPU. We compare SmolVLA (450M parameters)
-with Diffusion Policy trained from scratch on PushT, using 100 evaluation episodes on fixed start positions,
-three training seeds for every headline configuration and paired significance tests. The answer depends on what is held
-equal and on how each method is configured. At equal training steps SmolVLA wins clearly (42\% vs.\ 10\%
-success) and needs fewer demonstrations. Its default recipe, however, keeps the vision encoder frozen: it collapses
-under pixel noise and without its training instruction, and at equal training compute Diffusion Policy matches
-it. Adapting only the vision encoder makes SmolVLA the most accurate and most robust policy on PushT (68\%
-success over four seeds, 54--61\% under perturbations) and puts it ahead of Diffusion Policy at equal compute, though
-not significantly. Conversely,
-Diffusion Policy's apparent inference cost disappears with a 10-step DDIM sampler (212\,ms per action chunk on a
-laptop GPU). On a second task with rendered 3D scenes (ALOHA transfer cube), the frozen recipe matches the
-task-specific ACT, and unfreezing the encoder does not help even when the images are reduced to PushT's resolution,
-so whether to adapt the encoder depends on
-the target images rather than on the VLA. There, simply blurring the input in training and evaluation raises the
-frozen recipe from 74\% to 86--89\% across filter widths and makes it more robust to pixel noise; its
-full-resolution features are dominated by fine pixel detail. The same blur has no effect on PushT's low-resolution
-images. ACT, level with the best policies on ALOHA, is the weakest on PushT (33\% at equal compute vs.\ 60\% for
-Diffusion Policy). We release code,
+Small vision-language-action (VLA) models are designed for one task, a few hundred demonstrations and a consumer GPU.
+We test whether they pay off there, comparing SmolVLA (450M parameters) with Diffusion Policy and ACT trained from
+scratch on two simulated tasks, PushT and ALOHA transfer cube, with up to four training seeds, shared evaluation
+start positions and paired significance tests. Three findings stand out. First, the ranking depends on what is held
+equal: at equal training steps SmolVLA wins clearly on PushT (42\% vs.\ 10\% success), while at equal training compute
+its default recipe falls behind Diffusion Policy (45\% vs.\ 60\%, not significant). Second, the frozen vision encoder
+decides the outcome: on PushT's small synthetic images it limits both success and robustness, and unfreezing it
+yields the best policy (68\%), while on ALOHA's rendered 3D scenes the frozen encoder already matches ACT. Third, a
+frozen encoder is dominated by fine pixel detail: blurring the input in training and evaluation raises frozen
+SmolVLA on ALOHA from 74\% to 89\%, holds across a fourfold range of filter widths, makes the policy more robust to
+pixel noise and, as predicted, has no effect on PushT, whose images lack such detail. We release code,
 configurations and per-episode results.
 \end{abstract}
 
@@ -96,15 +87,15 @@ input.
 
 \paragraph{Contributions.}
 \begin{enumerate}
-  \item A controlled comparison of a small VLA and two specialists under equal steps, equal training cost and equal data,
-        with three seeds, shared evaluation starts and paired tests.
-  \item An attribution of SmolVLA's limits on PushT to its frozen vision encoder, for success and
-        robustness.
-  \item A second task (ALOHA transfer cube) that separates the image domain from image resolution, and a tested
-        mechanism for a frozen encoder's sensitivity to fine detail: a blur at full resolution gives $+11$ to $+15$
-        points across a fourfold range of widths and $+22$ points under pixel noise, with noise augmentation and a
-        codec mismatch ruled out; on PushT, whose images lack such detail, the same
-        rule has no effect.
+  \item A controlled comparison of a small VLA and two specialists on two tasks under equal steps, equal training
+        cost and equal data, with up to four seeds, shared evaluation starts and paired tests, showing that the
+        ranking depends on what is held equal.
+  \item An attribution of SmolVLA's limits on PushT to its frozen vision encoder, for success and robustness, and a
+        second task (ALOHA transfer cube) on which the frozen encoder suffices, also at PushT's resolution: whether
+        to adapt the encoder depends on the image domain, not on image size.
+  \item A tested mechanism for a frozen encoder's sensitivity to fine detail: a blur at full resolution gives $+11$
+        to $+15$ points across a fourfold range of widths and $+22$ points under pixel noise, with noise augmentation
+        and a codec mismatch ruled out; on PushT, whose images lack such detail, the same rule has no effect.
   \item Deployment pitfalls quantified: instruction fallback, chunk length, sampling steps and latency at
         batch size~1.
   \item A fully reproducible pipeline on LeRobot \citep{cadene2024lerobot}.
