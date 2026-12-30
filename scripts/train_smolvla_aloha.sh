@@ -8,6 +8,7 @@
 # ALOHA has one 480x640 top camera and 14 joint positions as state and action (two 7-DoF arms), so the
 # image key is renamed to the model's camera1 and the feature shapes are set explicitly.
 # LEROBOT_TRAIN overrides the training command (e.g. scripts/train_smolvla_visionft.py).
+# ALOHA_DATASET overrides the dataset (e.g. lerobot/aloha_sim_insertion_human, scripts/run_aloha_insertion.sh).
 set -euo pipefail
 
 RUN_NAME=${1:?usage: bash scripts/train_smolvla_aloha.sh <run_name> [extra args]}
@@ -15,7 +16,7 @@ shift
 
 ${LEROBOT_TRAIN:-lerobot-train} \
   --policy.path=lerobot/smolvla_base \
-  --dataset.repo_id=lerobot/aloha_sim_transfer_cube_human \
+  --dataset.repo_id=${ALOHA_DATASET:-lerobot/aloha_sim_transfer_cube_human} \
   --rename_map='{"observation.images.top": "observation.images.camera1"}' \
   --policy.input_features='{"observation.images.camera1": {"type": "VISUAL", "shape": [3, 480, 640]}, "observation.state": {"type": "STATE", "shape": [14]}}' \
   --policy.output_features='{"action": {"type": "ACTION", "shape": [14]}}' \
