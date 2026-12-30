@@ -296,7 +296,7 @@ with 48\,GB of memory; unfreezing the vision encoder alone needs 14.8\,GiB (15.9
 more than 16\,GB or a smaller batch. Software: LeRobot~0.7.0~\citep{cadene2024lerobot}, PyTorch~2.15, Python~3.12.
 
 % ---------------------------------------------------------------- 4
-\section{Results}
+\section{Results on PushT}
 \label{sec:results}
 
 \subsection{Equal steps and data scaling}
@@ -462,136 +462,6 @@ Diffusion Policy at equal cost ($+22$ points $[+11,+33]$, Holm-corrected $p=0.00
   \end{tabular}
 \end{table}
 
-\subsection{A second task: ALOHA transfer cube}
-\label{sec:aloha}
-On PushT the frozen vision encoder was SmolVLA's main limitation. ALOHA's observations are rendered 3D scenes at
-$480\times640$, much closer to the natural images the encoder was pretrained on than PushT's $96\times96$ 2D
-renderings. \Cref{tab:aloha} shows the result over three seeds. Here the frozen default recipe already works: it
-reaches $74\%\pm1$, level with ACT ($75\%\pm5$; difference $-1$ point $[-11,+9]$, $p=1.0$), the policy designed for
-this task, and our ACT runs match the LeRobot reference checkpoint (77\%). Unfreezing the vision encoder, which on
-PushT added 27 points, adds nothing ($76\%\pm1$; $+1$ point $[-8,+11]$, $p=1.0$). At equal training steps Diffusion
-Policy is behind ($62\%\pm3$; frozen SmolVLA $+13$ points $[+3,+23]$, $p=0.10$; uncorrected $0.01$), but its 20k steps
-cost only about half as much as a SmolVLA run. At equal cost it does not catch up, unlike on PushT: trained on a
-60k-step schedule, it reaches $67\%\pm4$ after 40k steps ($\approx$6{,}100\,s, close to the 5{,}500\,s of a frozen SmolVLA run) and
-$65\%\pm11$ after 60k ($\approx$9{,}100\,s, close to the 9{,}600\,s of the unfrozen run). SmolVLA stays ahead, frozen by $7$ points
-$[-3,+18]$ and unfrozen by $11$ points $[-3,+25]$, though neither difference is significant ($p=0.64$ for both).
-
-The chunk length matters again, this time measured in time rather than steps: executing 8 actions per chunk (0.16\,s
-at 50\,Hz) instead of 40 (0.8\,s) costs SmolVLA 16 points, frozen ($59\%\pm9$ vs.\ $74\%\pm1$; $[+2,+28]$) and
-unfrozen alike ($60\%\pm2$ vs.\ $76\%\pm1$). With 8 actions the policy replans 50 times per episode instead of 10, and
-its successive chunks need not agree; executing the duration that worked on PushT transfers, the step count does not.
-
-\paragraph{Image domain, not resolution.}
-The two tasks differ in more than their images (3D vs.\ 2D, 14 vs.\ 2 action dimensions, 50 vs.\ 206 demonstrations,
-50 vs.\ 10\,Hz). One difference we can remove: we retrain both SmolVLA variants on ALOHA with every image first
-downsampled to $72\times96$ (area averaging, aspect ratio kept), so that SmolVLA's resize to $512\times512$ upscales it
-by the same factor as PushT's $96\times96$ images; the change is applied identically in training and evaluation.
-At PushT's resolution the frozen encoder still suffices: unfreezing it does not help ($82\%\pm1$ vs.\ frozen
-$89\%\pm2$; $-7$ points $[-15,+1]$, $p=0.53$). The frozen-encoder limitation found on PushT is therefore not a matter
-of image size but of what the images show: on rendered 3D scenes closer to the encoder's pretraining data, the frozen
-recipe matches the task-specific specialist, and adapting the encoder is unnecessary.
-
-\paragraph{Why low resolution helps: fine detail, not image size.}
-Unexpectedly, the frozen recipe is better at low resolution than at full resolution ($89\%\pm2$ vs.\ $74\%\pm1$;
-$+15$ points $[+7,+23]$, $p<0.001$; exploratory, \cref{fig:aloha-res}). Three observations narrow down why.
-(i)~The gain comes from training, not from the test images: swapping the resolution between training and evaluation
-hurts in both directions ($49\%\pm4$ and $10\%\pm4$). (ii)~Low resolution loses no task information: a linear probe
-on the frozen image features, cross-validated across demonstrations, predicts the 14 joint positions equally well at
-both resolutions (held-out $R^2=0.88$ and $0.89$; actions $0.85$ and $0.86$). (iii)~At full resolution the frozen
-features are dominated by fine pixel detail: Gaussian pixel noise of $\sigma=0.02$ moves them $1.6\times$ as far as
-0.1\,s of real motion (median cosine distance), at low resolution only $0.2\times$.
-
-This suggests that what helps is removing fine detail, not reducing the image size. We test it directly with a
-Gaussian blur at full resolution, applied identically in training and evaluation, with $\sigma=2.5$\,px chosen before
-the runs so that its half-power frequency matches the Nyquist frequency of $72\times96$. At the feature level the blur
-behaves like the downsampling (noise moves the features $0.3\times$ as far as real motion; probes unchanged, $R^2=0.89$
-and $0.86$). In closed loop it reproduces the full gain while keeping the $480\times640$ pixel grid: $89\%\pm2$
-($87/89/91$; $+15$ points $[+7,+23]$, Holm-corrected $p=0.004$, planned before the runs). The width is not critical:
-half and double the width give $86\%\pm3$ ($\sigma=1.25$\,px; $+11$ points $[+3,+20]$, $p=0.012$) and $88\%\pm2$
-($\sigma=5$\,px; $+14$ $[+5,+23]$, $p=0.004$), so most of the gain appears with the weakest blur and then levels off.
-Two alternatives do not.
-Pixel-noise augmentation during training ($\sigma=0.02$, also fixed beforehand), the usual remedy for sensitivity to
-small input changes, adds such detail instead of removing it and does not help ($68\%\pm3$; $-7$ points $[-15,+2]$,
-$p=0.64$). On PushT, whose $96\times96$ images are already at the resolution this filter keeps, the same rule scaled
-to the image width ($\sigma=0.375$\,px) has no effect, as predicted before the runs: $44\%\pm2$ vs.\ $42\%\pm3$ at 20k
-steps and $47\%\pm6$ vs.\ $45\%\pm6$ at 40k ($+1$ $[-9,+12]$ and $+2$ $[-10,+15]$ points, both $p=1.0$). A mismatch
-between the dataset's video codec and the simulator's raw renders is not the cause either: the
-demonstrations are stored as AV1 video, and the codec round trip, invisible in pixels (mean change $0.4/255$), moves
-full-resolution features $0.8\times$ as far as real motion, but applying it to the test images, which removes the
-mismatch, leaves success unchanged ($76\%\pm2$; $+2$ points $[-5,+9]$, $p=0.57$, exploratory). This is in line with
-the finding that vision models rely on high-frequency components humans barely
-perceive~\citep{wang2020highfrequency}. Gaussian augmentation reduces that sensitivity when the encoder is trained
-with it~\citep{yin2019fourier}; with a frozen encoder it cannot, because the encoder cannot learn to suppress the
-noise, so the action expert only sees noisier features. With a frozen encoder
-and 50 demonstrations, the action expert does better when the image features carry only the coarse scene layout;
-since the fine detail varies with the exact rendering but carries no information the probe needs, it is a plausible
-source of the errors that accumulate in closed loop.
-
-\paragraph{Robustness on ALOHA.}
-We perturb the test images of the main ALOHA models with the same two perturbations as on PushT (\cref{tab:aloha-robust}).
-If the blur works by removing fine detail, a blur-trained model should be less sensitive to pixel noise, which adds such
-detail; we fixed this prediction before the runs. Under noise the plain frozen recipe drops from 74\% to $45\%\pm3$,
-the blur-trained one keeps $67\%\pm7$ ($+22$ points $[+9,+34]$, Holm-corrected $p=0.003$), and the variant with the
-vision encoder unfrozen is the most robust policy, as on PushT ($73\%\pm2$; $+28$ points $[+17,+38]$ over frozen,
-$p<0.001$). The frozen encoder thus loses less under noise on ALOHA than on PushT (where it collapses to 0--2\%), but
-adapting it, or blurring its input, still makes it markedly more robust. Darker images cost Diffusion Policy 13 points and the
-blur-trained variant 9, but barely affect the other SmolVLA variants. ACT, the task's specialist, collapses under noise ($75\%\to13\%$) while keeping
-its success in the dark; Diffusion Policy, which trains with random crops, is unaffected by noise.
-
-\begin{table}[t]
-  \centering
-  \small\setlength{\tabcolsep}{4pt}
-  \caption{ALOHA transfer cube under test-time perturbations never seen in training (brightness $\times0.6$; Gaussian
-  pixel noise $\sigma=25$ on a 0--255 scale), success rate (\%), mean $\pm$ standard deviation over three training
-  seeds, 100 episodes each.}
-  \label{tab:aloha-robust}
-  \begin{tabular}{lccc}
-    \toprule
-    Policy & Clean & Dark & Noise \\
-    \midrule
-    ACT (100k steps)                         & $75\pm5$ & $74\pm9$ & $13\pm1$ \\
-    Diffusion Policy (40k steps)             & $67\pm4$ & $54\pm6$ & $67\pm5$ \\
-    SmolVLA, frozen                          & $74\pm1$ & $80\pm2$ & $45\pm3$ \\
-    SmolVLA, frozen, input blurred           & $\mathbf{89\pm2}$ & $80\pm2$ & $67\pm7$ \\
-    SmolVLA, vision encoder unfrozen         & $76\pm1$ & $74\pm1$ & $\mathbf{73\pm2}$ \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=0.8\linewidth]{aloha_resolution.pdf}
-  \caption{Frozen SmolVLA on ALOHA transfer cube: success rate for each combination of training and test images
-  (bar: mean of three training seeds; dots: single seeds; 100 episodes each, 40 actions per chunk). $72\times96$
-  images are downsampled from the $480\times640$ renders before SmolVLA's resize to $512\times512$; the blur
-  ($\sigma=2.5$\,px) is applied in training and evaluation; the AV1 round trip uses the dataset's encoder settings;
-  pixel noise ($\sigma=0.02$) is added in training only.}
-  \label{fig:aloha-res}
-\end{figure}
-
-\begin{table}[t]
-  \centering
-  \small\setlength{\tabcolsep}{4pt}
-  \caption{ALOHA transfer cube (50 demonstrations, 100 evaluation episodes on fixed start positions). Success rate (\%)
-  per training seed and mean $\pm$ standard deviation; training cost per run measured alone on the 48\,GB GPU. ACT and
-  Diffusion Policy are trained from scratch; the 40k and 60k Diffusion Policy rows are checkpoints of one 60k-step
-  schedule. SmolVLA executes 40 actions per chunk (in brackets: 8 actions).}
-  \label{tab:aloha}
-  \begin{tabular}{lcccr}
-    \toprule
-    Policy & Steps & Seeds 1000/2000/3000 & Mean & Cost (s) \\
-    \midrule
-    ACT                              & 100k & 79 / 70 / 76 & $75\pm5$ & 6{,}700 \\
-    ACT, LeRobot reference           & 100k & 77           & 77       & -- \\
-    Diffusion Policy                 & 20k  & 61 / 59 / 65 & $62\pm3$ & 3{,}000 \\
-    Diffusion Policy                 & 40k  & 72 / 64 / 65 & $67\pm4$ & 6{,}100 \\
-    Diffusion Policy                 & 60k  & 77 / 59 / 58 & $65\pm11$ & 9{,}100 \\
-    SmolVLA, frozen (default)        & 20k  & 74 / 75 / 74 & $74\pm1$ \;($59\pm9$) & 5{,}500 \\
-    SmolVLA, vision encoder unfrozen & 20k  & 75 / 75 / 77 & $\mathbf{76\pm1}$ \;($60\pm2$) & 9{,}600 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
 \subsection{Instructions}
 \label{sec:instructions}
 Every PushT demonstration carries the same instruction, so the text contains no information about the task.
@@ -687,6 +557,141 @@ execution of the current one. bf16 helps little for either policy.
     \bottomrule
     \multicolumn{6}{l}{\footnotesize $^{*}$Same chunk cost; with 50 instead of 8 executed actions the cost per action is
     $6\times$ lower (14\,ms on the GPU).}
+  \end{tabular}
+\end{table}
+
+\section{Results on ALOHA transfer cube}
+\label{sec:aloha}
+\subsection{Main comparison}
+\label{sec:aloha-main}
+On PushT the frozen vision encoder was SmolVLA's main limitation. ALOHA's observations are rendered 3D scenes at
+$480\times640$, much closer to the natural images the encoder was pretrained on than PushT's $96\times96$ 2D
+renderings. \Cref{tab:aloha} shows the result over three seeds. Here the frozen default recipe already works: it
+reaches $74\%\pm1$, level with ACT ($75\%\pm5$; difference $-1$ point $[-11,+9]$, $p=1.0$), the policy designed for
+this task, and our ACT runs match the LeRobot reference checkpoint (77\%). Unfreezing the vision encoder, which on
+PushT added 27 points, adds nothing ($76\%\pm1$; $+1$ point $[-8,+11]$, $p=1.0$). At equal training steps Diffusion
+Policy is behind ($62\%\pm3$; frozen SmolVLA $+13$ points $[+3,+23]$, $p=0.10$; uncorrected $0.01$), but its 20k steps
+cost only about half as much as a SmolVLA run. At equal cost it does not catch up, unlike on PushT: trained on a
+60k-step schedule, it reaches $67\%\pm4$ after 40k steps ($\approx$6{,}100\,s, close to the 5{,}500\,s of a frozen SmolVLA run) and
+$65\%\pm11$ after 60k ($\approx$9{,}100\,s, close to the 9{,}600\,s of the unfrozen run). SmolVLA stays ahead, frozen by $7$ points
+$[-3,+18]$ and unfrozen by $11$ points $[-3,+25]$, though neither difference is significant ($p=0.64$ for both).
+
+The chunk length matters again, this time measured in time rather than steps: executing 8 actions per chunk (0.16\,s
+at 50\,Hz) instead of 40 (0.8\,s) costs SmolVLA 16 points, frozen ($59\%\pm9$ vs.\ $74\%\pm1$; $[+2,+28]$) and
+unfrozen alike ($60\%\pm2$ vs.\ $76\%\pm1$). With 8 actions the policy replans 50 times per episode instead of 10, and
+its successive chunks need not agree; executing the duration that worked on PushT transfers, the step count does not.
+
+\subsection{Image domain, not resolution}
+\label{sec:aloha-domain}
+The two tasks differ in more than their images (3D vs.\ 2D, 14 vs.\ 2 action dimensions, 50 vs.\ 206 demonstrations,
+50 vs.\ 10\,Hz). One difference we can remove: we retrain both SmolVLA variants on ALOHA with every image first
+downsampled to $72\times96$ (area averaging, aspect ratio kept), so that SmolVLA's resize to $512\times512$ upscales it
+by the same factor as PushT's $96\times96$ images; the change is applied identically in training and evaluation.
+At PushT's resolution the frozen encoder still suffices: unfreezing it does not help ($82\%\pm1$ vs.\ frozen
+$89\%\pm2$; $-7$ points $[-15,+1]$, $p=0.53$). The frozen-encoder limitation found on PushT is therefore not a matter
+of image size but of what the images show: on rendered 3D scenes closer to the encoder's pretraining data, the frozen
+recipe matches the task-specific specialist, and adapting the encoder is unnecessary.
+
+\subsection{Why low resolution helps: fine detail, not image size}
+\label{sec:aloha-blur}
+Unexpectedly, the frozen recipe is better at low resolution than at full resolution ($89\%\pm2$ vs.\ $74\%\pm1$;
+$+15$ points $[+7,+23]$, $p<0.001$; exploratory, \cref{fig:aloha-res}). Three observations narrow down why.
+(i)~The gain comes from training, not from the test images: swapping the resolution between training and evaluation
+hurts in both directions ($49\%\pm4$ and $10\%\pm4$). (ii)~Low resolution loses no task information: a linear probe
+on the frozen image features, cross-validated across demonstrations, predicts the 14 joint positions equally well at
+both resolutions (held-out $R^2=0.88$ and $0.89$; actions $0.85$ and $0.86$). (iii)~At full resolution the frozen
+features are dominated by fine pixel detail: Gaussian pixel noise of $\sigma=0.02$ moves them $1.6\times$ as far as
+0.1\,s of real motion (median cosine distance), at low resolution only $0.2\times$.
+
+This suggests that what helps is removing fine detail, not reducing the image size. We test it directly with a
+Gaussian blur at full resolution, applied identically in training and evaluation, with $\sigma=2.5$\,px chosen before
+the runs so that its half-power frequency matches the Nyquist frequency of $72\times96$. At the feature level the blur
+behaves like the downsampling (noise moves the features $0.3\times$ as far as real motion; probes unchanged, $R^2=0.89$
+and $0.86$). In closed loop it reproduces the full gain while keeping the $480\times640$ pixel grid: $89\%\pm2$
+($87/89/91$; $+15$ points $[+7,+23]$, Holm-corrected $p=0.004$, planned before the runs). The width is not critical:
+half and double the width give $86\%\pm3$ ($\sigma=1.25$\,px; $+11$ points $[+3,+20]$, $p=0.012$) and $88\%\pm2$
+($\sigma=5$\,px; $+14$ $[+5,+23]$, $p=0.004$), so most of the gain appears with the weakest blur and then levels off.
+Two alternatives do not.
+Pixel-noise augmentation during training ($\sigma=0.02$, also fixed beforehand), the usual remedy for sensitivity to
+small input changes, adds such detail instead of removing it and does not help ($68\%\pm3$; $-7$ points $[-15,+2]$,
+$p=0.64$). On PushT, whose $96\times96$ images are already at the resolution this filter keeps, the same rule scaled
+to the image width ($\sigma=0.375$\,px) has no effect, as predicted before the runs: $44\%\pm2$ vs.\ $42\%\pm3$ at 20k
+steps and $47\%\pm6$ vs.\ $45\%\pm6$ at 40k ($+1$ $[-9,+12]$ and $+2$ $[-10,+15]$ points, both $p=1.0$). A mismatch
+between the dataset's video codec and the simulator's raw renders is not the cause either: the
+demonstrations are stored as AV1 video, and the codec round trip, invisible in pixels (mean change $0.4/255$), moves
+full-resolution features $0.8\times$ as far as real motion, but applying it to the test images, which removes the
+mismatch, leaves success unchanged ($76\%\pm2$; $+2$ points $[-5,+9]$, $p=0.57$, exploratory). This is in line with
+the finding that vision models rely on high-frequency components humans barely
+perceive~\citep{wang2020highfrequency}. Gaussian augmentation reduces that sensitivity when the encoder is trained
+with it~\citep{yin2019fourier}; with a frozen encoder it cannot, because the encoder cannot learn to suppress the
+noise, so the action expert only sees noisier features. With a frozen encoder
+and 50 demonstrations, the action expert does better when the image features carry only the coarse scene layout;
+since the fine detail varies with the exact rendering but carries no information the probe needs, it is a plausible
+source of the errors that accumulate in closed loop.
+
+\subsection{Robustness}
+\label{sec:aloha-robust}
+We perturb the test images of the main ALOHA models with the same two perturbations as on PushT (\cref{tab:aloha-robust}).
+If the blur works by removing fine detail, a blur-trained model should be less sensitive to pixel noise, which adds such
+detail; we fixed this prediction before the runs. Under noise the plain frozen recipe drops from 74\% to $45\%\pm3$,
+the blur-trained one keeps $67\%\pm7$ ($+22$ points $[+9,+34]$, Holm-corrected $p=0.003$), and the variant with the
+vision encoder unfrozen is the most robust policy, as on PushT ($73\%\pm2$; $+28$ points $[+17,+38]$ over frozen,
+$p<0.001$). The frozen encoder thus loses less under noise on ALOHA than on PushT (where it collapses to 0--2\%), but
+adapting it, or blurring its input, still makes it markedly more robust. Darker images cost Diffusion Policy 13 points and the
+blur-trained variant 9, but barely affect the other SmolVLA variants. ACT, the task's specialist, collapses under noise ($75\%\to13\%$) while keeping
+its success in the dark; Diffusion Policy, which trains with random crops, is unaffected by noise.
+
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{ALOHA transfer cube under test-time perturbations never seen in training (brightness $\times0.6$; Gaussian
+  pixel noise $\sigma=25$ on a 0--255 scale), success rate (\%), mean $\pm$ standard deviation over three training
+  seeds, 100 episodes each.}
+  \label{tab:aloha-robust}
+  \begin{tabular}{lccc}
+    \toprule
+    Policy & Clean & Dark & Noise \\
+    \midrule
+    ACT (100k steps)                         & $75\pm5$ & $74\pm9$ & $13\pm1$ \\
+    Diffusion Policy (40k steps)             & $67\pm4$ & $54\pm6$ & $67\pm5$ \\
+    SmolVLA, frozen                          & $74\pm1$ & $80\pm2$ & $45\pm3$ \\
+    SmolVLA, frozen, input blurred           & $\mathbf{89\pm2}$ & $80\pm2$ & $67\pm7$ \\
+    SmolVLA, vision encoder unfrozen         & $76\pm1$ & $74\pm1$ & $\mathbf{73\pm2}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\linewidth]{aloha_resolution.pdf}
+  \caption{Frozen SmolVLA on ALOHA transfer cube: success rate for each combination of training and test images
+  (bar: mean of three training seeds; dots: single seeds; 100 episodes each, 40 actions per chunk). $72\times96$
+  images are downsampled from the $480\times640$ renders before SmolVLA's resize to $512\times512$; the blur
+  ($\sigma=2.5$\,px) is applied in training and evaluation; the AV1 round trip uses the dataset's encoder settings;
+  pixel noise ($\sigma=0.02$) is added in training only.}
+  \label{fig:aloha-res}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \small\setlength{\tabcolsep}{4pt}
+  \caption{ALOHA transfer cube (50 demonstrations, 100 evaluation episodes on fixed start positions). Success rate (\%)
+  per training seed and mean $\pm$ standard deviation; training cost per run measured alone on the 48\,GB GPU. ACT and
+  Diffusion Policy are trained from scratch; the 40k and 60k Diffusion Policy rows are checkpoints of one 60k-step
+  schedule. SmolVLA executes 40 actions per chunk (in brackets: 8 actions).}
+  \label{tab:aloha}
+  \begin{tabular}{lcccr}
+    \toprule
+    Policy & Steps & Seeds 1000/2000/3000 & Mean & Cost (s) \\
+    \midrule
+    ACT                              & 100k & 79 / 70 / 76 & $75\pm5$ & 6{,}700 \\
+    ACT, LeRobot reference           & 100k & 77           & 77       & -- \\
+    Diffusion Policy                 & 20k  & 61 / 59 / 65 & $62\pm3$ & 3{,}000 \\
+    Diffusion Policy                 & 40k  & 72 / 64 / 65 & $67\pm4$ & 6{,}100 \\
+    Diffusion Policy                 & 60k  & 77 / 59 / 58 & $65\pm11$ & 9{,}100 \\
+    SmolVLA, frozen (default)        & 20k  & 74 / 75 / 74 & $74\pm1$ \;($59\pm9$) & 5{,}500 \\
+    SmolVLA, vision encoder unfrozen & 20k  & 75 / 75 / 77 & $\mathbf{76\pm1}$ \;($60\pm2$) & 9{,}600 \\
+    \bottomrule
   \end{tabular}
 \end{table}
 
