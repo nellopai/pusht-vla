@@ -8,6 +8,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{float}
 \usepackage{multirow}
 \usepackage{siunitx}
 \usepackage{xcolor}
@@ -184,7 +185,7 @@ succeeds when the cube has been handed over (the simulator's reward reaches its 
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.75\linewidth]{figures/pusht_observations.pdf}
+  \includegraphics[width=0.65\linewidth]{figures/pusht_observations.pdf}
   \caption{A PushT observation as the policies receive it ($96\times96$, first evaluation start position). The agent
   (blue dot) must push the grey T-shaped block onto the green target. Left: clean, as in training. Middle and right:
   the test-time perturbations of \cref{sec:frozen}, never seen in training.}
@@ -201,7 +202,7 @@ actions with DDPM~\citep{ho2020ddpm} (100 steps); 8 actions are executed before 
 As an external reference we also evaluate the pretrained \texttt{lerobot/diffusion\_pusht} model, trained by the
 LeRobot authors for 200k steps at batch size 64.
 
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/diffusion_policy.tex}}
   \caption{Diffusion Policy as used in this study. A ResNet-18 encodes the last two images; together with the agent
@@ -223,13 +224,7 @@ action expert is trained (about 100M trainable parameters); we additionally trai
 model unfrozen (306M), the vision encoder unfrozen (186M) and everything unfrozen (393M). Unless stated otherwise,
 SmolVLA executes 8 actions per chunk, like Diffusion Policy.
 
-\emph{ACT}~\citep{zhao2023act} (52M parameters), the policy introduced with the ALOHA task, encodes
-the image with an ImageNet-pretrained ResNet-18 and predicts a chunk of 100 actions with a transformer
-encoder-decoder, trained as a conditional VAE. We use LeRobot's default configuration, tuned for ALOHA, and change
-only the batch size (32, as for the other PushT policies, instead of 8) and the number of executed actions on PushT: 8, like the other policies, instead of all 100 (10\,s open loop at
-10\,Hz), which we report as an ablation.
-
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/architecture.tex}}
   \caption{SmolVLA as used in this study. The image, the instruction and the agent state become tokens that the
@@ -238,6 +233,12 @@ only the batch size (32, as for the other PushT policies, instead of 8) and the 
   expert; our variants additionally unfreeze the vision encoder, the language model, or both.}
   \label{fig:architecture}
 \end{figure}
+
+\emph{ACT}~\citep{zhao2023act} (52M parameters), the policy introduced with the ALOHA task, encodes
+the image with an ImageNet-pretrained ResNet-18 and predicts a chunk of 100 actions with a transformer
+encoder-decoder, trained as a conditional VAE. We use LeRobot's default configuration, tuned for ALOHA, and change
+only the batch size (32, as for the other PushT policies, instead of 8) and the number of executed actions on PushT: 8, like the other policies, instead of all 100 (10\,s open loop at
+10\,Hz), which we report as an ablation.
 
 \paragraph{Training.}
 All PushT runs use batch size 32 and the LeRobot defaults for each policy otherwise: Adam with learning rate $10^{-4}$ and a
