@@ -73,7 +73,9 @@ policy, up to 4 training seeds.
    20k, 47% ± 6 vs. 45% ± 6 at 40k; predicted before the runs): blur helps only where there is fine detail to remove.
    The gain does not hinge on the chosen width (σ = 1.25 px: 86% ± 3, 5 px: 88% ± 2), and, as predicted, the blurred
    model is also more robust to pixel noise at test time (67% ± 7 vs. 45% ± 3 for the plain frozen recipe, +22 points).
-   Under noise the unfrozen encoder is again the most robust (73% ± 2), as on PushT.
+   Under noise the unfrozen encoder is again the most robust (73% ± 2), as on PushT. On a second ALOHA task,
+   insertion, the planned blur points the same way (16% ± 3 → 23% ± 2, +7 points) but is not significant with three
+   seeds (Holm p = 0.24): consistent with the mechanism, not a replication.
 
 8. **The ALOHA specialist is weak on PushT.** ACT, built for ALOHA and level with the best policies there
    without blur (75% ± 5), is the weakest policy on PushT: 4% ± 6 at equal steps and 33% ± 8 at equal cost (200k
@@ -244,6 +246,18 @@ with the weakest blur and levels off at 86-89%: the planned width sits on a broa
 Diffusion Policy 140k vs. ACT chunk 16 200k **+22 [+11, +33], p = 0.002**; chunk 16 vs. 100 at 200k +5 [−7, +16],
 exploratory, n.s.
 
+*Blur on a second ALOHA task: insertion* (`lerobot/aloha_sim_insertion_human`, 50 human demonstrations, 500-step
+episodes; frozen SmolVLA, same recipe and blur as on transfer cube; decision rule fixed and pushed before the results,
+[notes/06-aloha-insertion.md](notes/06-aloha-insertion.md)):
+
+| | Frozen | Frozen + blur (σ = 2.5 px) | LeRobot ACT checkpoint |
+|---|---|---|---|
+| Success | 16% ± 3 (17/19/13) | **23% ± 2** (22/22/25) | 17% |
+| Mean highest stage (0-4) | 2.12 | 2.29 | 2.09 |
+
+Blur vs. frozen: success +6.7 [−1.3, +15.0], Holm p = 0.24 (primary); highest stage +0.17 [−0.16, +0.50], p = 0.31
+(secondary). Same direction as on transfer cube, smaller and not significant with three seeds.
+
 ## Steps
 
 | Step | What | Status |
@@ -259,3 +273,4 @@ exploratory, n.s.
 | 7 | Second task: ALOHA transfer cube (ACT, Diffusion Policy, SmolVLA); image resolution, blur, codec and noise analysis | done |
 | 8 | Complete the grid: ACT and blurred frozen SmolVLA on PushT (3 seeds each) | done |
 | 9 | Reviewer controls: ALOHA under dark/noisy test images, blur-width sweep, ACT with a 16-action chunk | done |
+| 10 | Blur on a second ALOHA task (insertion), decision rule fixed before the runs | done ([notes](notes/06-aloha-insertion.md)) |

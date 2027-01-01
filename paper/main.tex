@@ -44,8 +44,9 @@ its default recipe falls behind Diffusion Policy (45\% vs.\ 60\%, not significan
 decides the outcome: on PushT's small synthetic images it limits both success and robustness, and unfreezing it
 yields the best policy (68\%), while on ALOHA's rendered 3D scenes the frozen encoder already matches ACT. Third, a
 frozen encoder is dominated by fine pixel detail: blurring the input in training and evaluation raises frozen
-SmolVLA on ALOHA from 74\% to 89\%, holds across a fourfold range of filter widths, makes the policy more robust to
-pixel noise and, as predicted, has no effect on PushT, whose images lack such detail. We release code,
+SmolVLA on ALOHA transfer cube from 74\% to 89\%, holds across a fourfold range of filter widths, makes the policy
+more robust to pixel noise, points the same way on ALOHA insertion (16\% to 23\%, not significant) and, as
+predicted, has no effect on PushT, whose images lack such detail. We release code,
 configurations and per-episode results at \url{https://github.com/nellopai/pusht-vla}.
 \end{abstract}
 
@@ -80,7 +81,8 @@ changes: the frozen recipe already matches ACT and adapting the encoder brings n
 reduced to PushT's resolution, so whether to adapt the encoder depends on what the images show, not on their size.
 There, the frozen recipe even improves from 74\% to 89\% success when its input is blurred in training and evaluation:
 its full-resolution features are dominated by fine pixel detail, and removing it helps, while pixel-noise
-augmentation and a codec mismatch do not explain the gain. Neither ACT nor the blur carries over between the
+augmentation and a codec mismatch do not explain the gain. On a second ALOHA task, peg insertion, the same blur
+points the same way (16\% to 23\%), but the gain is not significant with three seeds. Neither ACT nor the blur carries over between the
 tasks: ACT, level with the best policies on ALOHA, is the weakest on PushT, and the blur rule scaled to PushT's
 images changes nothing there. For readers from computer vision, the central findings
 are about transfer: a frozen vision encoder pretrained on natural images serves small synthetic renderings poorly
@@ -97,7 +99,8 @@ input.
         to adapt the encoder depends on the image domain, not on image size.
   \item A tested mechanism for a frozen encoder's sensitivity to fine detail: a blur at full resolution gives $+11$
         to $+15$ points across a fourfold range of widths and $+22$ points under pixel noise, with noise augmentation
-        and a codec mismatch ruled out; on PushT, whose images lack such detail, the same rule has no effect.
+        and a codec mismatch ruled out; on a second ALOHA task it points the same way ($+7$ points, not significant),
+        and on PushT, whose images lack such detail, the same rule has no effect.
   \item Deployment pitfalls quantified: instruction fallback, chunk length, sampling steps and latency at
         batch size~1.
   \item A fully reproducible pipeline on LeRobot \citep{cadene2024lerobot}.
@@ -181,7 +184,10 @@ cube with the right arm and hand it over to the left. The policy observes one $4
 the table and the 14 joint positions, and outputs 14 target joint positions at 50\,Hz; an episode lasts 400 steps and
 succeeds when the cube has been handed over (the simulator's reward reaches its final stage, 4). We use the
 \texttt{lerobot/aloha\_sim\_transfer\_cube\_human} dataset: 50 human demonstrations, 20{,}000 frames, one instruction
-(``Pick up the cube with the right arm and transfer it to the left arm.'').
+(``Pick up the cube with the right arm and transfer it to the left arm.''). For one test only, whether the blur of
+\cref{sec:aloha-blur} carries over to another ALOHA task, we also use ALOHA insertion
+(\texttt{lerobot/aloha\_sim\_insertion\_human}: 50 human demonstrations of 500 steps, one instruction, ``Insert the
+peg into the socket.''): each arm grasps one part, and the episode succeeds when the peg is inserted into the socket.
 
 \begin{figure}[t]
   \centering
@@ -287,7 +293,9 @@ runs on PushT and the blur rule applied to PushT
 third family with its own correction, and the blur prediction (no effect) was fixed before its runs. Five
 comparisons from three later controls (ALOHA under test-time perturbations, the blur width, ACT with a shorter chunk)
 form a fourth family; the main prediction among them (the blur makes the frozen recipe more robust to pixel noise)
-was fixed before the runs, and three further comparisons are reported as exploratory.
+was fixed before the runs, and three further comparisons are reported as exploratory. The blur test on ALOHA
+insertion forms a fifth family of two comparisons (success as the primary measure, the highest task stage reached as
+the secondary one), with the decision rule fixed and published before its results.
 
 \paragraph{Hardware and software.}
 Main runs and all latency measurements use a laptop with an NVIDIA RTX~4060 Laptop GPU (8\,GB), under WSL2.
@@ -635,7 +643,7 @@ task information.
   \centering
   \small\setlength{\tabcolsep}{4pt}
   \caption{Frozen SmolVLA on ALOHA transfer cube with different image treatments, applied in training and evaluation
-  (codec round trip: evaluation only). Success rate (\%), mean $\pm$ standard deviation over three training seeds,
+  (codec round trip: evaluation only); bottom: the planned blur on ALOHA insertion. Success rate (\%), mean $\pm$ standard deviation over three training seeds,
   100 episodes each; difference to full resolution with 95\% interval, paired over seeds and start positions.
   $p$: Holm-corrected, except where marked exploratory (expl.).}
   \label{tab:aloha-blur}
@@ -651,6 +659,10 @@ task information.
     \midrule
     Pixel-noise augmentation, $\sigma=0.02$          & $68\pm3$ & $-7\;[-15,+2]$ & $0.64$ \\
     Codec round trip on the test images              & $76\pm2$ & $+2\;[-5,+9]$ & $0.57$ (expl.) \\
+    \midrule
+    \multicolumn{4}{l}{\emph{ALOHA insertion}} \\
+    Full resolution, $480\times640$ (default)        & $16\pm3$ & --- & --- \\
+    Blur, $\sigma=2.5$\,px (planned)                 & $\mathbf{23\pm2}$ & $+7\;[-1,+15]$ & $0.24$ \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -679,6 +691,14 @@ unchanged.
 \paragraph{A prediction confirmed on PushT.} PushT's $96\times96$ images are already at the resolution this filter
 keeps, so we predicted before the runs that the same rule, scaled to the image width ($\sigma=0.375$\,px), would have
 no effect. It has none: $44\%\pm2$ vs.\ $42\%\pm3$ at 20k steps and $47\%\pm6$ vs.\ $45\%\pm6$ at 40k (both $p=1.0$).
+
+\paragraph{A second ALOHA task.} To test whether the gain is specific to transfer cube, we repeat the planned blur
+unchanged on ALOHA insertion, with the same cameras, recipe and seeds, and the decision rule published before the
+results. Insertion is harder: LeRobot's ACT checkpoint succeeds in 17\% of the episodes, frozen SmolVLA in
+$16\%\pm3$. The blur points the same way as on transfer cube, with every blurred seed above every unblurred one
+($23\%\pm2$; $+7$ points $[-1,+15]$, Holm-corrected $p=0.24$), but the gain is smaller and not significant with three
+seeds; the highest task stage reached agrees ($+0.17$ of 4 stages $[-0.16,+0.50]$, $p=0.31$). We read this as
+consistent with the mechanism, not as a replication.
 
 \paragraph{Interpretation.} Vision models rely on high-frequency components humans barely
 perceive~\citep{wang2020highfrequency}. Gaussian augmentation reduces that sensitivity when the encoder is trained
@@ -754,7 +774,7 @@ succeeds less often in closed loop. Removing the detail with a blur, in training
 the policy more robust to pixel noise at test time; pixel-noise augmentation, the usual remedy for input sensitivity,
 does not. For practitioners who keep a pretrained encoder frozen and have few demonstrations, a
 low-pass filter on the input is a one-line change worth trying first. We expect the size of the effect to depend on
-the images and the encoder; we show it on one task.
+the images and the encoder; we show it on one task, with a smaller, consistent but not significant gain on a second.
 
 \paragraph{Limitations.}
 We study two simulated single-instruction tasks, so the comparison concerns pretraining on narrow tasks, not the
@@ -762,7 +782,8 @@ language-conditioned multi-task generalisation VLAs are built for. ALOHA's image
 images; the low-resolution runs rule out image size as the cause of the difference between the tasks, but the tasks
 still differ in content, action dimension, number of demonstrations and control rate. The ALOHA experiments cover the
 main comparison, the resolution analysis and test-time perturbations (no low-data, instruction or latency
-experiments), and the blur gain rests on one task and one encoder (on PushT, as predicted, the blur has no effect).
+experiments), and the blur gain is significant on one task and one encoder only (on ALOHA insertion it points the same way but is
+not significant with three seeds; on PushT, as predicted, it has no effect).
 All policies use LeRobot's default hyperparameters without tuning, including the learning rate for the unfrozen
 SmolVLA variants; ACT's defaults were tuned for ALOHA, so its PushT result may understate a tuned ACT (a shorter
 chunk adds only 5 points). Latencies refer to
@@ -783,7 +804,7 @@ specialist's apparent inference cost disappears with a standard sampler. On a se
 the frozen recipe matches the task's specialist and unfreezing the encoder does not help, even at PushT's image
 resolution, so whether to adapt the encoder
 depends on the target images; there, blurring the input in training and evaluation raises the frozen recipe from 74\%
-to 89\%, while neither the blur nor ACT carries over to PushT. Defaults mislead in
+to 89\% (on a second ALOHA task, 16\% to 23\%, not significant), while neither the blur nor ACT carries over to PushT. Defaults mislead in
 both directions; a
 fair comparison has to tune how each method is fine-tuned and run, and has to state what is held equal.
 

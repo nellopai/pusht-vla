@@ -26,21 +26,23 @@ NAME = re.compile(
 
 
 ALOHA_NAME = re.compile(
-    r"^aloha_(?P<policy>act|dp60k|dp|frozenlr|frozennoise|frozenblur125|frozenblur500|frozenblur|visionftlr|frozen|visionft)_"
+    r"^aloha_(?P<ins>ins_)?(?P<policy>act|dp60k|dp|frozenlr|frozennoise|frozenblur125|frozenblur500|frozenblur|visionftlr|frozen|visionft)_"
     r"(?:(?P<official>official)|s(?P<seed>\d+)_(?P<step>\d{6})"
     r"(?:_a(?P<actions>\d+))?(?:_test(?P<test>lr|full|codec))?(?:_perturb-(?P<perturb>dark|noise))?)_n\d+$"
 )
 
 
 def parse_aloha(name):
-    """Split an ALOHA run name like aloha_frozen_s2000_020000_a40_n100 into columns."""
+    """Split an ALOHA run name like aloha_frozen_s2000_020000_a40_n100 into columns (aloha_ins_...: insertion)."""
     g = ALOHA_NAME.match(name).groupdict()
     official = bool(g["official"])
+    ins = bool(g["ins"])
     policy = {"act": "ACT", "dp": "Diffusion Policy", "dp60k": "Diffusion Policy"}.get(g["policy"], "SmolVLA")
     return {
-        "task": "ALOHA transfer cube",
+        "task": "ALOHA insertion" if ins else "ALOHA transfer cube",
         "policy": policy,
-        "training": "pretrained (lerobot/act_aloha_sim_transfer_cube_human)" if official
+        "training": ("pretrained (lerobot/act_aloha_sim_insertion_human)" if ins
+                     else "pretrained (lerobot/act_aloha_sim_transfer_cube_human)") if official
         else "vision encoder unfrozen, rest of VLM frozen" if g["policy"].startswith("visionft")
         else "pixel-noise augmentation (sigma 0.02)" if g["policy"] == "frozennoise" else "standard",
         "image": "downsampled to 72x96 (PushT resolution)" if g["policy"].endswith("lr")

@@ -25,6 +25,10 @@ Every evaluation uses the same 100 start positions (environment seeds 1000-1099)
     makes frozen SmolVLA more robust to pixel noise) was written into scripts/run_aloha_perturb.sh before the runs.
     F6-F8 are exploratory and uncorrected.
   - PushT exploratory (E1): vision-only vs fully unfrozen SmolVLA, reported in the paper's text; uncorrected.
+  - ALOHA insertion (I1-I2, second ALOHA task): does blur help frozen SmolVLA beyond transfer cube? Own family and
+    Holm correction. Decision rule fixed before the results (notes/06-aloha-insertion.md, commit 0214897): I1
+    (success) is primary; I2 (mean highest task stage reached, 0-4; difference in stages, not percentage points)
+    is always reported and decides only if success is below 10% in both conditions.
 """
 
 import csv
@@ -45,9 +49,14 @@ def successes(run):
     return np.array(json.loads(path.read_text())["successes"], dtype=float) if path.exists() else None
 
 
-def group(runs):
+def max_rewards(run):
+    path = RUNS / f"{run}.json"
+    return np.array(json.loads(path.read_text())["max_rewards"], dtype=float) if path.exists() else None
+
+
+def group(runs, load=None):
     """Matrix seeds x episodes for the runs that exist (None if none exist)."""
-    rows = [s for s in (successes(r) for r in runs) if s is not None]
+    rows = [s for s in ((load or successes)(r) for r in runs) if s is not None]
     return np.stack(rows) if rows else None
 
 
@@ -157,6 +166,13 @@ FOLLOW_UP = [  # name, A runs, B runs (A - B)
     ("F5 PushT equal cost ~140k: DP 140k vs ACT chunk 16 200k",
      seeds("dp_full140k", "140000_n100"), seeds("act_chunk16", "200000_a8_n100", PC)),
 ]
+AI = "020000_a40_n100"
+INSERTION = [  # name, A runs, B runs (A - B)[, per-episode measure]
+    ("I1 ALOHA insertion: SmolVLA frozen + blur vs frozen (success)",
+     seeds("aloha_ins_frozenblur", AI, PC), seeds("aloha_ins_frozen", AI, PC)),
+    ("I2 ALOHA insertion: SmolVLA frozen + blur vs frozen (highest stage, 0-4)",
+     seeds("aloha_ins_frozenblur", AI, PC), seeds("aloha_ins_frozen", AI, PC), max_rewards),
+]
 PUSHT_EXPLORATORY = [
     ("E1 PushT: SmolVLA vision encoder unfrozen vs everything unfrozen, 3 seeds each (exploratory)",
      seeds("smolvla_visionft", SM, PC), seeds("smolvla_fullft", SM, PC)),
@@ -193,7 +209,8 @@ def holm(rows):
 def main():
     rows = []
     for family, comparisons in (("PushT", COMPARISONS), ("ALOHA", ALOHA_COMPARISONS),
-                                ("PushT completion", PUSHT_COMPLETION), ("Follow-up", FOLLOW_UP)):
+                                ("PushT completion", PUSHT_COMPLETION), ("Follow-up", FOLLOW_UP),
+                                ("ALOHA insertion", INSERTION)):
         fam = run_family(comparisons, own_seed=family != "PushT")
         holm(fam)
         for r in fam:
@@ -226,10 +243,12 @@ def run_family(comparisons, own_seed=False):
     change the others (used for ALOHA; the PushT family keeps the shared stream its published numbers came from)."""
     global rng
     rows = []
-    for name, ra, rb in comparisons:
+    for name, ra, rb, *load in comparisons:
         if own_seed:
             rng = np.random.default_rng(zlib.crc32(name.split()[0].encode()))
-        a, b = group(ra), group(rb)
+        load = load[0] if load else None
+        scale = 1 if load is max_rewards else 100  # stages stay in stages, success rates become percentage points
+        a, b = group(ra, load), group(rb, load)
         if a is None or b is None:
             print(f"skip (missing runs): {name}")
             continue
@@ -245,7 +264,8 @@ def run_family(comparisons, own_seed=False):
             d, lo, hi, p = bootstrap(a, b)
             method, note = "hierarchical paired bootstrap", ""
         rows.append({"comparison": name, "n_seeds_a": len(a), "n_seeds_b": len(b),
-                     "diff_pct": round(100 * d, 1), "ci95_low": round(100 * lo, 1), "ci95_high": round(100 * hi, 1),
+                     "diff_pct": round(scale * d, 2 if scale == 1 else 1), "ci95_low": round(scale * lo, 2 if scale == 1 else 1),
+                     "ci95_high": round(scale * hi, 2 if scale == 1 else 1),
                      "p": p, "method": method, "note": note})
     return rows
 

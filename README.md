@@ -7,7 +7,7 @@ trained from scratch?** We compare SmolVLA (450M) with Diffusion Policy and ACT 
 training seeds, the same evaluation start positions for every policy and paired significance tests.
 
 **Paper:** *When Does a Small VLA Pay Off? A Controlled Study of SmolVLA, Diffusion Policy and ACT on PushT and
-ALOHA*, [arXiv:2612.05650](https://arxiv.org/abs/2612.05650) (v2; v1 covered PushT only). PDF in this repo:
+ALOHA*, [arXiv:2612.05650](https://arxiv.org/abs/2612.05650) (v1 covered PushT only; this repo has the newer version, submitted as v3). PDF in this repo:
 [paper/main.pdf](paper/main.pdf).
 
 ![Same SmolVLA model, same PushT start: left, with the training instruction it pushes the T onto the target in 8.6 s; right, with the instruction "PushT-v0" it fails](media/instruction_side_by_side.gif)
@@ -27,7 +27,8 @@ ALOHA*, [arXiv:2612.05650](https://arxiv.org/abs/2612.05650) (v2; v1 covered Pus
   images it is the bottleneck (and collapses under pixel noise: 0-2%). On ALOHA's rendered 3D scenes the frozen
   recipe already matches ACT (74% vs. 75%), and **blurring the input gives +15 points (89%)**: at full resolution the
   frozen features react more to faint pixel noise than to the robot's motion. Any width from 1.25 to 5 px gives
-  +11 to +15 points, and the blurred model is also more robust to pixel noise (67% vs. 45%). The same blur rule on
+  +11 to +15 points, and the blurred model is also more robust to pixel noise (67% vs. 45%). On a second ALOHA task
+  (insertion) the same blur points the same way, 16% → 23%, but not significantly with 3 seeds. The same blur rule on
   PushT changes nothing (44% vs. 42%, as predicted): there is no fine detail to remove.
 
 Also in [RESULTS.md](RESULTS.md): inference settings (chunk length, sampler steps), latency on laptop GPU and CPU
@@ -135,6 +136,7 @@ bash scripts/run_aloha_crossres.sh 0 1000      # swap training/test resolution
 bash scripts/run_aloha_codec.sh 0 1000         # test images through the dataset's AV1 codec
 BLUR_SIGMA=5 bash scripts/run_aloha_blur.sh 0 1000   # blur-width sweep (1.25 and 5 px)
 bash scripts/run_aloha_perturb.sh 0 1000       # main-table models under dark and noisy test images
+bash scripts/run_aloha_insertion.sh 0 frozenblur 1000   # second ALOHA task (insertion): frozen / frozenblur / act_official
 python scripts/encoder_features_aloha.py       # frozen-encoder feature sensitivity and linear probes
 python scripts/codec_features_aloha.py         # feature shift caused by the codec
 ```
@@ -173,7 +175,7 @@ scripts/                  everything that runs, by step:
   train_act_pusht.sh, run_pusht_act.sh, run_pusht_blur.sh   ACT and blurred frozen SmolVLA on PushT
   train_*_aloha.sh          7: ACT, Diffusion Policy and SmolVLA on ALOHA transfer cube
   run_aloha_*.sh            7: ALOHA evaluations, resolution swap, codec test, noise augmentation, blur sweep,
-                               test-time perturbations (with eval_perturbed_aloha.py)
+                               test-time perturbations (with eval_perturbed_aloha.py), blur on ALOHA insertion
   lowres_patch.py, blur_patch.py, codec_patch.py, noise_patch.py   7: image changes for the resolution analysis
   encoder_features_aloha.py, codec_features_aloha.py 7: frozen-encoder feature analysis
 results/                  summary.csv, per-run metrics and figures behind every number in this README

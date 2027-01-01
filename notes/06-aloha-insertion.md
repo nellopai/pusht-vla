@@ -32,3 +32,23 @@ replication.
 - The secondary measure decides only if success is below 10% in both conditions (too few successes to test).
 - Both tests are added as one new family to `scripts/stats.py` (Holm correction within the family).
 - Reported whatever the outcome: a null or negative result on insertion goes into the paper as such.
+
+## Result (2027-01-01)
+
+All six runs finished on 2026-12-30 without errors.
+
+| Seed | Frozen | Frozen + blur |
+|---|---|---|
+| 1000 | 17 | 22 |
+| 2000 | 19 | 22 |
+| 3000 | 13 | 25 |
+| Mean | 16.3 ± 3.1 | 23.0 ± 1.7 |
+
+- Success >= 10% in both conditions, so the primary measure decides.
+- I1 success: **+6.7 points [−1.3, +15.0], p = 0.12, Holm p = 0.24: not significant.**
+- I2 mean highest stage: 2.12 vs 2.29, +0.17 [−0.16, +0.50], p = 0.31.
+- Episodes per highest stage 0-4 (mean per seed): frozen 25.7 / 10.3 / 7.0 / 40.7 / 16.3, blur 25.0 / 8.0 / 3.3 /
+  40.7 / 23.0: the extra successes come mostly from fewer episodes stalling after lifting.
+- Reading: same direction as on transfer cube, about half the effect, not significant with three seeds. Reported as
+  consistent with the mechanism, not as a replication. No further seeds added (that would be a second look at the
+  data).
